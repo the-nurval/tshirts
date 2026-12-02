@@ -1,0 +1,575 @@
+"""Сборка 3D-модели футболки из выкройки (Blender как Python-модуль, bpy).
+
+Запуск:
+  /opt/bpyenv/bin/python tools/garment/build_model.py tools/garment/measurements/m.json public/models/tshirt_m.glb [--preview DIR]
+
+Шаги:
+  1. Детали выкройки (мм) триангулируются; точки на швах расставляются одинаково у парных краёв.
+  2. Детали обёртываются вокруг невидимого манекена, парные края соединяются «швейными» рёбрами.
+  3. Симуляция ткани (Blender Cloth) сшивает и драпирует футболку.
+  4. Швы свариваются, добавляется бейка горловины, UV = плоские координаты детали.
+  5. Экспорт GLB (один меш, материал на каждую деталь), отчёт об искажениях, превью-рендеры.
+"""
+from __future__ import annotations
+
+import json
+import math
+import sys
+from pathlib import Path
+
+import bpy  # noqa: I001  (bpy должен импортироваться до bmesh)
+import bmesh
+import numpy as np
+import triangle as tri
+from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pattern as P  # noqa: E402
+
+SPACING = 12.0          # мм, шаг сетки ткани
+MM = 0.001
+Z0 = 0.02               # высота линии плеча выкройки (y=0) над основанием шеи манекена, м
+ARM_ANGLE = math.radians(40)  # угол руки от вертикали
+SLEEVE_AXIS_START = (0.186, -0.088)  # (|x|, z) начала оси рукава, м
+SIM_FRAMES = 160
+
+PIECES = ["front", "back", "sleeve_left", "sleeve_right", "neck"]
+
+
+# ---------------------------------------------------------------- выкройка → сетки
+
+def orient(seg_pts):
+    """Шов начинается с конца с меньшим y (при равенстве — с меньшим |x|)."""
+    a, b = seg_pts[0], seg_pts[-1]
+    key = lambda p: (round(p[1], 6), round(abs(p[0]), 6))
+    return key(a) <= key(b)
+
+
+def mesh_piece(segs):
+    """Триангуляция детали. Возвращает вершины (мм), треугольники и индексы точек каждого сегмента."""
+    boundary = []
+    seg_idx = {}
+    for name, pts in segs:
+        n = max(2, round(P.polylen(pts) / SPACING))
+        rs = P.resample(pts, n)
+        start = len(boundary)
+        boundary.extend(rs[:-1])
+        seg_idx[name] = list(range(start, start + n)) + [start + n]
+    total = len(boundary)
+    for name in seg_idx:  # последний индекс последнего сегмента замыкается на 0
+        seg_idx[name] = [i % total for i in seg_idx[name]]
+    edges = [(i, (i + 1) % total) for i in range(total)]
+    area = SPACING ** 2 * math.sqrt(3) / 4
+    t = tri.triangulate({"vertices": np.array(boundary), "segments": np.array(edges)},
+                        f"pq30Ya{area:.3f}")
+    verts = t["vertices"]
+    assert np.allclose(verts[:total], np.array(boundary)), "triangle изменил граничные точки"
+    oriented = {}
+    for name, pts in segs:
+        idx = seg_idx[name]
+        oriented[name] = idx if orient(pts) else list(reversed(idx))
+    return verts, t["triangles"], oriented
+
+
+# ---------------------------------------------------------------- начальная раскладка вокруг манекена
+
+class EllipseWrap:
+    """Обёртка детали корпуса вокруг эллиптического цилиндра: x выкройки = длина дуги."""
+
+    def __init__(self, quarter_len_m, b):
+        lo, hi = b, 0.6
+        for _ in range(60):
+            a = (lo + hi) / 2
+            if self._quarter(a, b) < quarter_len_m:
+                lo = a
+            else:
+                hi = a
+        self.a, self.b = (lo + hi) / 2, b
+        phis = np.linspace(-math.pi, math.pi, 4001)
+        pts = np.stack([self.a * np.sin(phis), -self.b * np.cos(phis)], 1)
+        d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]
+        self.phis, self.s = phis, d - d[2000]
+
+    @staticmethod
+    def _quarter(a, b):
+        phis = np.linspace(0, math.pi / 2, 2001)
+        pts = np.stack([a * np.sin(phis), -b * np.cos(phis)], 1)
+        return np.linalg.norm(np.diff(pts, axis=0), axis=1).sum()
+
+    def place(self, x_mm, y_mm, back):
+        phi = np.interp(x_mm * MM, self.s, self.phis)
+        X, Y = self.a * math.sin(phi), -self.b * math.cos(phi)
+        if back:
+            X, Y = -X, -Y
+        return (X, Y, Z0 - y_mm * MM)
+
+
+def sleeve_frame(sgn):
+    a = Vector((sgn * math.sin(ARM_ANGLE), 0, -math.cos(ARM_ANGLE)))
+    u = Vector((sgn * math.cos(ARM_ANGLE), 0, math.sin(ARM_ANGLE)))
+    # t выбирается так, чтобы лицевая сторона выкройки смотрела наружу (без зеркального отражения)
+    t = Vector((0, 1, 0))
+    if t.cross(a).dot(u) > 0:
+        t = -t
+    s = Vector((sgn * SLEEVE_AXIS_START[0], 0, SLEEVE_AXIS_START[1]))
+    return s, a, u, t
+
+
+def place_sleeve(x_mm, y_mm, sgn, radius_mm):
+    s, a, u, t = sleeve_frame(sgn)
+    th = x_mm / radius_mm
+    p = s + a * (y_mm * MM) + (u * math.cos(th) + t * math.sin(th)) * (radius_mm * MM)
+    return tuple(p)
+
+
+# ---------------------------------------------------------------- манекен (только для столкновений)
+
+def superellipse_ring(z, a, b, n=48, e=2.6):
+    pts = []
+    for i in range(n):
+        th = 2 * math.pi * i / n
+        c, s = math.cos(th), math.sin(th)
+        x = a * math.copysign(abs(c) ** (2 / e), c)
+        y = b * math.copysign(abs(s) ** (2 / e), s)
+        pts.append((x, y, z))
+    return pts
+
+
+def build_mannequin():
+    rings = [
+        (0.04, .048, .044), (0.0, .055, .050), (-0.015, .10, .075), (-0.035, .16, .095),
+        (-0.06, .195, .105), (-0.10, .20, .115), (-0.16, .185, .125), (-0.26, .175, .125),
+        (-0.45, .155, .110), (-0.65, .165, .115), (-0.95, .165, .115),
+    ]
+    bm = bmesh.new()
+
+    def tilt(p):
+        """Основание шеи и верх груди спереди опущены (как у человека), плавно затухает к z=-0.10."""
+        w = min(max((p[2] + 0.10) / 0.10, 0.0), 1.0)
+        return (p[0], p[1], p[2] + 0.35 * min(p[1], 0.0) * w)
+
+    loops = [[bm.verts.new(tilt(p)) for p in superellipse_ring(*r)] for r in rings]
+    n = len(loops[0])
+    for r0, r1 in zip(loops, loops[1:]):
+        for i in range(n):
+            bm.faces.new((r0[i], r0[(i + 1) % n], r1[(i + 1) % n], r1[i]))
+    bm.faces.new(loops[0])
+    bm.faces.new(list(reversed(loops[-1])))
+    for sgn in (1, -1):
+        s, a, u, t = sleeve_frame(sgn)
+        joint = Vector((sgn * 0.17, 0, -0.09))
+        geom = bmesh.ops.create_cone(bm, cap_ends=True, segments=24, radius1=0.05, radius2=0.042,
+                                     depth=0.46)
+        rot = a.to_track_quat("Z", "Y").to_matrix().to_4x4()
+        center = joint + a * 0.23
+        mat = rot.copy()
+        mat.translation = center
+        bmesh.ops.transform(bm, matrix=mat, verts=geom["verts"])
+        sph = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=0.055)
+        bmesh.ops.translate(bm, vec=joint, verts=sph["verts"])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)  # нормали наружу — иначе столкновения тянут ткань внутрь
+    bm.normal_update()
+    me = bpy.data.meshes.new("Mannequin")
+    bm.to_mesh(me)
+    ob = bpy.data.objects.new("Mannequin", me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.modifiers.new("Collision", "COLLISION")
+    ob.collision.thickness_outer = 0.004
+    ob.collision.damping = 0.5
+    ob.collision.cloth_friction = 8
+    return ob
+
+
+# ---------------------------------------------------------------- сборка
+
+def main():
+    argv = sys.argv[1:]
+    meas_path, out_path = Path(argv[0]), Path(argv[1])
+    preview_dir = Path(argv[argv.index("--preview") + 1]) if "--preview" in argv else None
+    m = json.loads(meas_path.read_text(encoding="utf-8"))
+    pat = P.build(m)
+    cfg = P.garment_config(m)
+    pc = {p["id"]: p for p in cfg["pieces"]}
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+
+    wrap = EllipseWrap(m["chestHalf"] / 2 * MM, 0.15)
+    sleeve_r_mm = m["sleeveBicepHalf"] * 2 / (2 * math.pi)
+
+    all_pos, all_uvpat, all_faces, face_piece, vert_piece = [], [], [], [], []
+    segs_global = {}
+    for pid in ["front", "back", "sleeve_left", "sleeve_right"]:
+        segs = pat["sleeve"] if pid.startswith("sleeve") else pat[pid]
+        verts, faces, seg_idx = mesh_piece(segs)
+        off = len(all_pos)
+        for x, y in verts:
+            if pid == "front":
+                p = wrap.place(x, y, back=False)
+            elif pid == "back":
+                p = wrap.place(x, y, back=True)
+            else:
+                p = place_sleeve(x, y, 1 if pid == "sleeve_left" else -1, sleeve_r_mm)
+            all_pos.append(p)
+            all_uvpat.append((x, y))
+            vert_piece.append(pid)
+        for f in faces:
+            all_faces.append(tuple(int(i) + off for i in f))
+            face_piece.append(pid)
+        for name, idx in seg_idx.items():
+            segs_global[(pid, name)] = [i + off for i in idx]
+
+    pos = np.array(all_pos)
+
+    def cap_front(sleeve):
+        r = segs_global[(sleeve, "cap_r")]
+        return ("cap_r", "cap_l") if pos[r[len(r) // 2], 1] < 0 else ("cap_l", "cap_r")
+
+    sl_f, sl_b = cap_front("sleeve_left")
+    sr_f, sr_b = cap_front("sleeve_right")
+    seams = [
+        (("front", "shoulder_r"), ("back", "shoulder_l")),
+        (("front", "shoulder_l"), ("back", "shoulder_r")),
+        (("front", "side_r"), ("back", "side_l")),
+        (("front", "side_l"), ("back", "side_r")),
+        (("front", "armhole_r"), ("sleeve_left", sl_f)),
+        (("back", "armhole_l"), ("sleeve_left", sl_b)),
+        (("front", "armhole_l"), ("sleeve_right", sr_f)),
+        (("back", "armhole_r"), ("sleeve_right", sr_b)),
+        (("sleeve_left", "underarm_r"), ("sleeve_left", "underarm_l")),
+        (("sleeve_right", "underarm_r"), ("sleeve_right", "underarm_l")),
+    ]
+    pairs = []
+    for sa, sb in seams:
+        ia, ib = segs_global[sa], segs_global[sb]
+        assert len(ia) == len(ib), f"шов {sa}↔{sb}: {len(ia)} != {len(ib)} точек"
+        pairs.extend(zip(ia, ib))
+    pairs = [(a, b) for a, b in pairs if a != b]
+
+    # ---- объект ткани
+    me = bpy.data.meshes.new("Tshirt")
+    sew_edges = [(a, b) for a, b in pairs]
+    me.from_pydata(all_pos, sew_edges, all_faces)
+    me.update()
+    cloth = bpy.data.objects.new("Tshirt", me)
+    scene.collection.objects.link(cloth)
+
+    # нормали наружу: проверяем по каждой детали
+    for pid in ["front", "back", "sleeve_left", "sleeve_right"]:
+        votes = 0
+        for poly, fp in zip(me.polygons, face_piece):
+            if fp != pid:
+                continue
+            c = poly.center
+            if pid in ("front", "back"):
+                out = Vector((c.x, c.y, 0))
+            else:
+                s, a, u, t = sleeve_frame(1 if pid == "sleeve_left" else -1)
+                d = c - s
+                out = d - a * d.dot(a)
+            votes += 1 if poly.normal.dot(out) > 0 else -1
+        if votes < 0:
+            for poly, fp in zip(me.polygons, face_piece):
+                if fp == pid:
+                    poly.flip()
+    me.update()
+
+    body = build_mannequin()
+
+    mod = cloth.modifiers.new("Cloth", "CLOTH")
+    s = mod.settings
+    s.quality = 10
+    s.mass = 0.15
+    s.air_damping = 2.0
+    s.tension_stiffness = 15
+    s.compression_stiffness = 40
+    s.shear_stiffness = 5
+    s.bending_stiffness = 0.5
+    s.tension_damping = 5
+    s.use_sewing_springs = True
+    s.sewing_force_max = 6.0
+    s.effector_weights.gravity = 0.0
+    s.effector_weights.keyframe_insert("gravity", frame=50)
+    s.effector_weights.gravity = 1.0
+    s.effector_weights.keyframe_insert("gravity", frame=80)
+    cs = mod.collision_settings
+    cs.distance_min = 0.004
+    cs.collision_quality = 4
+    cs.use_self_collision = False
+    mod.point_cache.frame_start = 1
+    mod.point_cache.frame_end = SIM_FRAMES
+    scene.frame_start, scene.frame_end = 1, SIM_FRAMES
+
+    for f in range(1, SIM_FRAMES + 1):
+        scene.frame_set(f)
+        if f % 10 == 0:
+            dgf = bpy.context.evaluated_depsgraph_get()
+            co = np.array([v.co[:] for v in cloth.evaluated_get(dgf).data.vertices])
+            print(f"  кадр {f}/{SIM_FRAMES}: z {co[:, 2].min():.3f}..{co[:, 2].max():.3f}, "
+                  f"x {co[:, 0].min():.3f}..{co[:, 0].max():.3f}, g={s.effector_weights.gravity:.2f}", flush=True)
+
+    dg = bpy.context.evaluated_depsgraph_get()
+    sim = np.array([v.co[:] for v in cloth.evaluated_get(dg).data.vertices])
+    assert len(sim) == len(all_pos)
+
+    sew_gap = np.array([np.linalg.norm(sim[a] - sim[b]) for a, b in pairs])
+    print(f"зазор швов после симуляции: среднее {sew_gap.mean()*1000:.1f} мм, макс {sew_gap.max()*1000:.1f} мм")
+
+    # ---- финальный меш: сварка швов
+    bpy.data.objects.remove(cloth)
+    bm = bmesh.new()
+    bverts = [bm.verts.new(p) for p in sim]
+    bm.verts.ensure_lookup_table()
+    bm.verts.index_update()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    piece_mat = {pid: i for i, pid in enumerate(PIECES)}
+
+    def uv_of(pid, x, y):
+        info = pc[pid]
+        ox, oy = info["patternOrigin"]
+        return ((x + ox) / info["widthMm"], 1 - (y + oy) / info["heightMm"])
+
+    for f, pid in zip(all_faces, face_piece):
+        face = bm.faces.new([bverts[i] for i in f])
+        face.material_index = piece_mat[pid]
+        for loop in face.loops:
+            x, y = all_uvpat[loop.vert.index]
+            loop[uv_layer].uv = uv_of(pid, x, y)
+
+    # объединяем пары вершин шва (через union-find, т.к. углы участвуют в нескольких швах)
+    parent = list(range(len(bverts)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for a, b in pairs:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+    groups = {}
+    for i in range(len(bverts)):
+        groups.setdefault(find(i), []).append(i)
+    targetmap = {}
+    for root, members in groups.items():
+        if len(members) > 1:
+            c = np.mean([sim[i] for i in members], axis=0)
+            bverts[root].co = Vector(c)
+            for i in members:
+                if i != root:
+                    targetmap[bverts[i]] = bverts[root]
+    bmesh.ops.weld_verts(bm, targetmap=targetmap)
+    bm.normal_update()
+
+
+    # ---- бейка горловины
+    neck_len_m = pc["neck"]["widthMm"]
+    rib_h = m["neckRibHeight"] * MM
+    boundary = [e for e in bm.edges if e.is_boundary]
+    # горловина — граничный контур, проходящий через самую высокую точку на передней центральной линии
+    loops = []
+    seen = set()
+    for e in boundary:
+        if e in seen:
+            continue
+        loop_edges = [e]
+        seen.add(e)
+        v = e.verts[1]
+        start = e.verts[0]
+        verts_loop = [start]
+        while v != start:
+            verts_loop.append(v)
+            nxt = [x for x in v.link_edges if x.is_boundary and x not in seen]
+            if not nxt:
+                break
+            seen.add(nxt[0])
+            v = nxt[0].other_vert(v)
+        loops.append(verts_loop)
+    neck_loop = max(loops, key=lambda L: np.mean([v.co.z for v in L]))
+    L = len(neck_loop)
+    # начинаем с центра спинки (максимальный y), направление — к левому плечу (+X)
+    i0 = max(range(L), key=lambda i: neck_loop[i].co.y - abs(neck_loop[i].co.x))
+    neck_loop = neck_loop[i0:] + neck_loop[:i0]
+    if (neck_loop[1].co.x - neck_loop[0].co.x) < 0:
+        neck_loop = [neck_loop[0]] + list(reversed(neck_loop[1:]))
+    dirs = []
+    for i, v in enumerate(neck_loop):
+        prev_v, next_v = neck_loop[i - 1], neck_loop[(i + 1) % L]
+        tangent = (next_v.co - prev_v.co).normalized()
+        d = tangent.cross(v.normal).normalized()
+        inner = sum((f.calc_center_median() for f in v.link_faces), Vector()) / max(1, len(v.link_faces))
+        if d.dot(v.co - inner) < 0:
+            d = -d
+        dirs.append(d)
+    # направление бейки сглаживается по соседям, чтобы мелкие заломы края не давали «зубцов»
+    W = 5
+    ring = []
+    for i, v in enumerate(neck_loop):
+        d = sum((dirs[(i + k) % L] for k in range(-W, W + 1)), Vector()).normalized()
+        ring.append(bm.verts.new(v.co + d * rib_h))
+    cum = [0.0]
+    for i in range(1, L + 1):
+        cum.append(cum[-1] + (neck_loop[i % L].co - neck_loop[i - 1].co).length)
+    total = cum[-1]
+    for i in range(L):
+        j = (i + 1) % L
+        face = bm.faces.new((neck_loop[i], neck_loop[j], ring[j], ring[i]))
+        face.material_index = piece_mat["neck"]
+        u0, u1 = cum[i] / total, cum[i + 1] / total
+        uvs = [(u0, 0.0), (u1, 0.0), (u1, 1.0), (u0, 1.0)]
+        for loop, uv in zip(face.loops, uvs):
+            loop[uv_layer].uv = uv
+    bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if f.material_index == piece_mat["neck"]])
+    print(f"горловина: {total*1000:.0f} мм по 3D, {neck_len_m:.0f} мм по выкройке")
+
+    out_me = bpy.data.meshes.new("Tshirt")
+    bm.to_mesh(out_me)
+    bm.free()
+    for p in out_me.polygons:
+        p.use_smooth = True
+    shirt = bpy.data.objects.new("Tshirt", out_me)
+    scene.collection.objects.link(shirt)
+    for pid in PIECES:
+        mat = bpy.data.materials.new(pid)
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes["Principled BSDF"]
+        bsdf.inputs["Base Color"].default_value = (0.9, 0.9, 0.9, 1)
+        bsdf.inputs["Roughness"].default_value = 0.9
+        mat.use_backface_culling = False
+        shirt.data.materials.append(mat)
+
+    report = distortion_report(out_me, pc)
+    print(json.dumps(report, ensure_ascii=False, indent=1))
+
+    # ---- экспорт
+    body.hide_render = True
+    bpy.ops.object.select_all(action="DESELECT")
+    shirt.select_set(True)
+    bpy.context.view_layer.objects.active = shirt
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=str(out_path), export_format="GLB", use_selection=True,
+                              export_yup=True, export_texcoords=True, export_normals=True,
+                              export_materials="EXPORT")
+    print("GLB:", out_path, f"{out_path.stat().st_size/1024:.0f} КБ,",
+          f"{len(out_me.vertices)} вершин, {sum(len(p.vertices)-2 for p in out_me.polygons)} треугольников")
+    if preview_dir:
+        preview_dir.mkdir(parents=True, exist_ok=True)
+        (preview_dir / "distortion_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1),
+                                                             encoding="utf-8")
+        render_previews(shirt, body, pc, preview_dir)
+
+
+def distortion_report(me, pc):
+    """Растяжение UV → 3D по треугольникам (1.0 = без искажений), в мм."""
+    me.calc_loop_triangles()
+    uv = me.uv_layers["UVMap"].data
+    mats = [m.name for m in me.materials]
+    stats = {}
+    for lt in me.loop_triangles:
+        pid = mats[lt.material_index]
+        if pid == "neck":
+            continue
+        info = pc[pid]
+        W, H = info["widthMm"], info["heightMm"]
+        p2 = [np.array([uv[l].uv[0] * W, (1 - uv[l].uv[1]) * H]) for l in lt.loops]
+        p3 = [np.array(me.vertices[v].co[:]) * 1000 for v in lt.vertices]
+        E2 = np.stack([p2[1] - p2[0], p2[2] - p2[0]], 1)
+        E3 = np.stack([p3[1] - p3[0], p3[2] - p3[0]], 1)
+        if abs(np.linalg.det(E2)) < 1e-9:
+            continue
+        J = E3 @ np.linalg.inv(E2)
+        sv = np.linalg.svd(J, compute_uv=False)
+        stats.setdefault(pid, []).append((sv[0], sv[1], abs(np.linalg.det(E2)) / 2))
+    out = {}
+    for pid, arr in stats.items():
+        a = np.array(arr)
+        w = a[:, 2] / a[:, 2].sum()
+        dev = np.maximum(np.abs(a[:, 0] - 1), np.abs(a[:, 1] - 1))
+        area3 = (a[:, 0] * a[:, 1] * a[:, 2]).sum() / a[:, 2].sum()
+        out[pid] = {
+            "растяжение_среднее_%": round(float((dev * w).sum() * 100), 2),
+            "растяжение_p95_%": round(float(np.percentile(dev, 95) * 100), 2),
+            "площадь_3D_к_выкройке": round(float(area3), 4),
+        }
+    return out
+
+
+def grid_image(name, w_mm, h_mm, color, ppmm=2):
+    W, H = int(round(w_mm * ppmm)), int(round(h_mm * ppmm))
+    img = np.ones((H, W, 4), dtype=np.float32)
+    img[..., :3] = color
+    ys, xs = np.mgrid[0:H, 0:W]
+    xm, ym = xs / ppmm, ys / ppmm
+    minor = (np.abs((xm + 0.25) % 10) < 0.5) | (np.abs((ym + 0.25) % 10) < 0.5)
+    major = (np.abs((xm + 0.75) % 50) < 1.5) | (np.abs((ym + 0.75) % 50) < 1.5)
+    img[minor, :3] *= 0.55
+    img[major, :3] = 0.08
+    # метка ориентации: тёмный квадрат 40×40 мм левее центра, 140 мм от верха (проверка «не зеркально»)
+    cx = w_mm / 2
+    m = (xm > cx - 150) & (xm < cx - 110) & (ym > 140) & (ym < 180)
+    img[m, :3] = (0.1, 0.1, 0.5)
+    im = bpy.data.images.new(name, W, H, alpha=True)
+    im.pixels.foreach_set(np.flipud(img).ravel())
+    im.pack()
+    return im
+
+
+def render_previews(shirt, body, pc, out_dir):
+    out_dir.mkdir(parents=True, exist_ok=True)
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 24
+    scene.cycles.use_denoising = False
+    scene.render.resolution_x, scene.render.resolution_y = 800, 1000
+    scene.render.film_transparent = False
+    world = bpy.data.worlds.new("W")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.92, 0.92, 0.93, 1)
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.7
+    scene.world = world
+    sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
+    sun.data.energy = 3.0
+    sun.data.angle = math.radians(20)
+    sun.rotation_euler = (math.radians(50), math.radians(15), math.radians(-30))
+    scene.collection.objects.link(sun)
+    cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
+    cam.data.lens = 70
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+
+    colors = {"front": (0.95, 0.75, 0.75), "back": (0.75, 0.8, 0.95),
+              "sleeve_left": (0.75, 0.92, 0.75), "sleeve_right": (0.95, 0.9, 0.65),
+              "neck": (0.85, 0.85, 0.85)}
+    plain = {m.name: m.copy() for m in shirt.data.materials}
+    for m in shirt.data.materials:
+        info = pc[m.name]
+        nt = m.node_tree
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = grid_image("grid_" + m.name, info["widthMm"], info["heightMm"], colors[m.name])
+        nt.links.new(tex.outputs["Color"], nt.nodes["Principled BSDF"].inputs["Base Color"])
+
+    def shoot(fname, azim_deg, elev_deg=8, dist=2.6, target=(0, 0, -0.33)):
+        az, el = math.radians(azim_deg), math.radians(elev_deg)
+        tgt = Vector(target)
+        cam.location = tgt + Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el),
+                                     math.sin(el))) * dist
+        cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
+        scene.render.filepath = str(out_dir / fname)
+        bpy.ops.render.render(write_still=True)
+        print("render", fname, flush=True)
+
+    shoot("grid_front.png", 0)
+    shoot("grid_back.png", 180)
+    shoot("grid_side_34.png", 40)
+    shoot("grid_chest_close.png", 0, elev_deg=5, dist=1.2, target=(0, 0, -0.2))
+    for i, m in enumerate(list(shirt.data.materials)):
+        shirt.data.materials[i] = plain[m.name]
+    shoot("plain_34.png", -35)
+    shoot("plain_back_34.png", 150)
+
+
+if __name__ == "__main__":
+    main()

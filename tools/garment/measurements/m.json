@@ -1,0 +1,17 @@
+{
+  "size": "M",
+  "fit": "oversize",
+  "comment": "Типовые мерки готового изделия (без припусков), мм. Источник выкройки и 3D-модели.",
+  "bodyLength": 720,
+  "chestHalf": 580,
+  "neckWidth": 200,
+  "neckDropFront": 90,
+  "neckDropBack": 20,
+  "shoulderWidth": 540,
+  "shoulderSlope": 40,
+  "armholeDepth": 300,
+  "sleeveLength": 230,
+  "sleeveBicepHalf": 240,
+  "sleeveOpeningHalf": 210,
+  "neckRibHeight": 20
+}
