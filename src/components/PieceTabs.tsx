@@ -13,11 +13,13 @@ export function usePieceName() {
   return (id: PrintPieceId) => names[id]
 }
 
-export function PieceTabs({ value, onChange, counts }: {
+export function PieceTabs({ value, onChange, counts, problems }: {
   value: PrintPieceId
   onChange: (id: PrintPieceId) => void
   counts: Record<PrintPieceId, number>
+  problems: Record<PrintPieceId, boolean>
 }) {
+  const t = useT()
   const name = usePieceName()
   return (
     <div className="tabs" role="tablist">
@@ -31,7 +33,14 @@ export function PieceTabs({ value, onChange, counts }: {
           onClick={() => onChange(p.id)}
         >
           {name(p.id)}
-          {counts[p.id] > 0 && <span className="tab-badge">{counts[p.id]}</span>}
+          {counts[p.id] > 0 && (
+            <span
+              className={problems[p.id] ? 'tab-badge is-danger' : 'tab-badge'}
+              title={problems[p.id] ? t.tabHasProblems : undefined}
+            >
+              {counts[p.id]}
+            </span>
+          )}
         </button>
       ))}
     </div>

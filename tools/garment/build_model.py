@@ -34,7 +34,7 @@ ARM_ANGLE = math.radians(40)  # угол руки от вертикали
 SLEEVE_AXIS_START = (0.186, -0.088)  # (|x|, z) начала оси рукава, м
 SIM_FRAMES = 160
 SMOOTH_ITERS = int(os.environ.get("SMOOTH_ITERS", 6))   # сглаживание формы
-SHADE_ITERS = int(os.environ.get("SHADE_ITERS", 60))     # доп. сглаживание только для освещения
+SHADE_ITERS = int(os.environ.get("SHADE_ITERS", 80))     # доп. сглаживание только для освещения
 
 PIECES = ["front", "back", "sleeve_left", "sleeve_right", "neck"]
 
@@ -513,13 +513,13 @@ def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=
             np.add.at(vn, tris[:, k], fn)
         return vn / np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12)
 
-    def step(co, k, n):
+    def step(co, k, n, move_boundary=True):
         acc = np.zeros_like(co)
         np.add.at(acc, src, co[dst])
         d = acc / np.maximum(deg, 1) - co
         # внутри поверхности двигаем только по нормали: ткань не «съезжает» и принт не искажается
         d_n = n * np.sum(d * n, axis=1, keepdims=True)
-        d = np.where(boundary[:, None], d, d_n)
+        d = np.where(boundary[:, None], d if move_boundary else 0.0, d_n)
         return co + k * d
 
     for _ in range(iters):
@@ -530,9 +530,9 @@ def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=
     # Для освещения берём нормали ещё более гладкой копии: мелкая рябь не видна, а форма и
     # раскрой (а значит, и размер принта) не меняются.
     shade = co.copy()
+    # Тут обычное (не Таубина) сглаживание: оно убирает и крупные бугры. Сжатие копии не важно — берём только нормали.
     for _ in range(shade_iters):
-        n = vertex_normals(shade)
-        shade = step(step(shade, lam, n), mu, n)
+        shade = step(shade, lam, vertex_normals(shade), move_boundary=False)
     return vertex_normals(shade)
 
 

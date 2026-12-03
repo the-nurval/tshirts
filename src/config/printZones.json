@@ -1,0 +1,10 @@
+{
+  "comment": "Зоны печати. Положение задаётся от опорной точки детали: горловины (перед, спинка) или верха рукава. offsetXMm — сдвиг центра зоны от центральной линии, плюс — вправо на выкройке (на переде это левая сторона того, кто носит). topFromRefMm — от опорной точки до верхнего края зоны. Размеры — максимальный размер принта в зоне.",
+  "zones": [
+    { "id": "chest", "piece": "front", "nameKey": "zoneChest", "widthMm": 300, "heightMm": 400, "offsetXMm": 0, "topFromRefMm": 80, "default": true },
+    { "id": "left_chest", "piece": "front", "nameKey": "zoneLeftChest", "widthMm": 100, "heightMm": 100, "offsetXMm": 110, "topFromRefMm": 60 },
+    { "id": "back", "piece": "back", "nameKey": "zoneBack", "widthMm": 300, "heightMm": 400, "offsetXMm": 0, "topFromRefMm": 80, "default": true },
+    { "id": "sleeve_left", "piece": "sleeve_left", "nameKey": "zoneSleeve", "widthMm": 90, "heightMm": 120, "offsetXMm": 0, "topFromRefMm": 50, "default": true },
+    { "id": "sleeve_right", "piece": "sleeve_right", "nameKey": "zoneSleeve", "widthMm": 90, "heightMm": 120, "offsetXMm": 0, "topFromRefMm": 50, "default": true }
+  ]
+}

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { Canvas, Circle, FabricImage, Line, Polygon, type FabricObject, type TPointerEventInfo } from 'fabric'
-import { pieceById, pieceReference, type DesignAction, type PrintItem, type PrintPieceId } from '../editor/design'
+import { pieceById, pieceReference, rotatedHalfSize, type DesignAction, type PrintItem, type PrintPieceId } from '../editor/design'
 import { getImage } from '../editor/images'
+import { isPrintOk, pickZone, zoneById, zoneOverflowMm, zoneRect, zonesForPiece, type PrintZone } from '../editor/zones'
 
 interface Props {
   piece: PrintPieceId
@@ -10,24 +11,30 @@ interface Props {
   selectedId: string | null
   onSelect: (id: string | null) => void
   dispatch: (a: DesignAction) => void
+  /** Подпись зоны на выкройке: короткая (название) или полная (с максимальным размером). */
+  zoneLabel: (zone: PrintZone, full: boolean) => string
 }
 
 type Tagged = FabricObject & { printId?: string; guide?: boolean }
 
 const PADDING_PX = 16
 const ACCENT = '#2f6fed'
+const DANGER = '#c0392b'
+const GUIDE = '#9a9a94'
+/** Радиус «магнита» к центру и верху зоны, в пикселях экрана. */
+const SNAP_PX = 10
 
 /**
  * Редактор одной детали. Холст Fabric работает прямо в миллиметрах: масштаб «пиксели на мм»
  * задаёт viewportTransform, поэтому координаты объектов — это сразу мм детали.
  * Источник правды — состояние React (design); Fabric только показывает и сообщает об изменениях.
  */
-export function PatternEditor({ piece, items, fabricColor, selectedId, onSelect, dispatch }: Props) {
+export function PatternEditor({ piece, items, fabricColor, selectedId, onSelect, dispatch, zoneLabel }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<Canvas | null>(null)
   const outlineRef = useRef<Polygon | null>(null)
-  const cb = useRef({ onSelect, dispatch, piece })
-  cb.current = { onSelect, dispatch, piece }
+  const cb = useRef({ onSelect, dispatch, piece, items, selectedId, zoneLabel })
+  cb.current = { onSelect, dispatch, piece, items, selectedId, zoneLabel }
 
   // Создание холста (один раз)
   useEffect(() => {
@@ -55,25 +62,96 @@ export function PatternEditor({ piece, items, fabricColor, selectedId, onSelect,
     ro.observe(host)
     ;(canvas as Canvas & { fitToHost?: () => void }).fitToHost = fit
 
-    const report = (obj: Tagged | undefined) => {
-      if (!obj?.printId) return
+    const candidate = (obj: Tagged): PrintItem | null => {
+      const it = cb.current.items.find((i) => i.id === obj.printId)
+      if (!it) return null
       const img = obj as unknown as FabricImage
-      dispatch_update(obj.printId, {
+      return {
+        ...it,
         cx: obj.left,
         cy: obj.top,
         widthMm: img.width * obj.scaleX,
         heightMm: img.height * obj.scaleY,
         angle: normAngle(obj.angle),
+      }
+    }
+
+    // Привязка: центр принта — к центральной линии зоны, верхний край — к верху зоны.
+    const snap = (obj: Tagged) => {
+      const probe = candidate(obj)
+      const zone = probe && zoneById(pickZone(cb.current.piece, probe))
+      if (!probe || !zone) return
+      const r = zoneRect(zone)
+      const thr = SNAP_PX / canvas.getZoom()
+      const { halfH } = rotatedHalfSize(probe)
+      if (Math.abs(obj.left - r.cx) < thr) obj.set({ left: r.cx })
+      if (Math.abs(obj.top - halfH - r.y) < thr) obj.set({ top: r.y + halfH })
+      obj.setCoords()
+    }
+
+    const report = (obj: Tagged | undefined) => {
+      if (!obj?.printId) return
+      const next = candidate(obj)
+      if (!next) return
+      const { id: _id, imageId: _img, ...patch } = next
+      cb.current.dispatch({
+        type: 'update',
+        piece: cb.current.piece,
+        id: obj.printId,
+        patch: { ...patch, zoneId: pickZone(cb.current.piece, next) },
       })
     }
-    const dispatch_update = (id: string, patch: Partial<PrintItem>) =>
-      cb.current.dispatch({ type: 'update', piece: cb.current.piece, id, patch })
 
     const onTransform = (e: { target: FabricObject }) => report(e.target as Tagged)
-    canvas.on('object:moving', onTransform)
+    canvas.on('object:moving', (e) => {
+      snap(e.target as Tagged)
+      report(e.target as Tagged)
+    })
     canvas.on('object:scaling', onTransform)
     canvas.on('object:rotating', onTransform)
     canvas.on('object:modified', onTransform)
+
+    // Зоны печати рисуем поверх выкройки и принтов: рамка, подпись, красная — если принт вылез.
+    canvas.on('after:render', ({ ctx }) => {
+      const { piece: pid, items: list, selectedId: sel, zoneLabel: label } = cb.current
+      const vpt = canvas.viewportTransform
+      const r = canvas.getRetinaScaling()
+      const selectedZone = list.find((i) => i.id === sel)?.zoneId ?? null
+      ctx.save()
+      ctx.setTransform(r, 0, 0, r, 0, 0)
+      ctx.font = '500 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+      ctx.textBaseline = 'bottom'
+      // Сначала выделенная или проблемная зона — её подпись важнее; подписи, которые бы наложились, пропускаем.
+      const isBad = (zone: PrintZone) => list.some((i) => i.zoneId === zone.id && zoneOverflowMm(i, zone) > 0)
+      const ordered = zonesForPiece(pid)
+        .map((zone) => ({ zone, bad: isBad(zone), active: zone.id === selectedZone }))
+        .sort((a, b) => Number(b.bad || b.active) - Number(a.bad || a.active))
+      const placed: { x: number; y: number; w: number; h: number }[] = []
+      for (const { zone, bad, active } of ordered) {
+        const zr = zoneRect(zone)
+        const x = vpt[0] * zr.x + vpt[4]
+        const y = vpt[3] * zr.y + vpt[5]
+        const w = vpt[0] * zr.w
+        const h = vpt[3] * zr.h
+        const color = bad ? DANGER : active ? ACCENT : GUIDE
+        ctx.strokeStyle = color
+        ctx.lineWidth = bad || active ? 1.5 : 1
+        ctx.setLineDash([4, 4])
+        ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h))
+        if (bad) {
+          ctx.fillStyle = 'rgb(192 57 43 / 0.06)'
+          ctx.fillRect(x, y, w, h)
+        }
+        const text = label(zone, bad || active)
+        const box = { x: Math.round(x), y: Math.round(y) - 18, w: ctx.measureText(text).width, h: 16 }
+        const overlaps = placed.some((q) => box.x < q.x + q.w + 4 && q.x < box.x + box.w + 4 && box.y < q.y + q.h && q.y < box.y + box.h)
+        if (overlaps) continue
+        placed.push(box)
+        ctx.fillStyle = color
+        ctx.fillText(text, box.x, Math.round(y) - 2)
+      }
+      ctx.restore()
+    })
     canvas.on('selection:created', (e) => cb.current.onSelect((e.selected[0] as Tagged)?.printId ?? null))
     canvas.on('selection:updated', (e) => cb.current.onSelect((e.selected[0] as Tagged)?.printId ?? null))
     canvas.on('selection:cleared', () => cb.current.onSelect(null))
@@ -101,7 +179,7 @@ export function PatternEditor({ piece, items, fabricColor, selectedId, onSelect,
       p.outline.map(([x, y]) => ({ x, y })),
       {
         left: 0, top: 0, originX: 'left', originY: 'top',
-        fill: fabricColor, stroke: '#9a9a94', strokeWidth: 1, strokeUniform: true,
+        fill: fabricColor, stroke: GUIDE, strokeWidth: 1, strokeUniform: true,
         selectable: false, evented: false, objectCaching: false,
       },
     )
@@ -110,7 +188,7 @@ export function PatternEditor({ piece, items, fabricColor, selectedId, onSelect,
     const minY = Math.min(...p.outline.map((q) => q[1]))
     outline.set({ left: minX, top: minY })
     const centre = new Line([ref.centreX, 0, ref.centreX, p.heightMm], {
-      stroke: '#9a9a94', strokeWidth: 1, strokeUniform: true, strokeDashArray: [6, 6],
+      stroke: GUIDE, strokeWidth: 1, strokeUniform: true, strokeDashArray: [6, 6],
       selectable: false, evented: false, objectCaching: false,
     })
     const mark = new Circle({
@@ -175,6 +253,8 @@ export function PatternEditor({ piece, items, fabricColor, selectedId, onSelect,
         obj.set({ left: it.cx, top: it.cy, angle: it.angle, scaleX: it.widthMm / obj.width, scaleY: it.heightMm / obj.height })
         obj.setCoords()
       }
+      const color = isPrintOk(it) ? ACCENT : DANGER
+      obj.set({ borderColor: color, cornerStrokeColor: color })
     }
     canvas.requestRenderAll()
   }, [items, piece])

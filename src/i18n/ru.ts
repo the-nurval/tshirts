@@ -26,6 +26,17 @@ export const ru = {
   rotation: 'Поворот',
   mm: 'мм',
   deletePrint: 'Удалить принт',
+  zoneSection: 'Зона печати',
+  zoneChest: 'Грудь по центру',
+  zoneLeftChest: 'Левая грудь',
+  zoneBack: 'Спина',
+  zoneSleeve: 'Рукав',
+  zoneLabel: '{name} · до {w} × {h} мм',
+  zoneMax: 'Максимум {w} × {h} мм',
+  zoneNone: 'Принт вне зон печати — выберите зону.',
+  zoneOverflow: 'Выходит за зону «{zone}» на {mm} мм',
+  zoneOk: 'В зоне',
+  tabHasProblems: 'есть принты вне зоны',
   editorHint: 'Тяните принт; углы — размер, маркер сверху — поворот',
 } as const
 

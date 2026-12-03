@@ -12,6 +12,8 @@ export interface PrintItem {
   heightMm: number
   /** Поворот по часовой стрелке, градусы. */
   angle: number
+  /** Зона печати, к которой привязан принт (null — вне зон). */
+  zoneId: string | null
 }
 
 export type PrintPieceId = Exclude<PieceId, 'neck'>

@@ -4,7 +4,6 @@ import { FabricColorControl } from './components/FabricColorControl'
 import { PatternEditor } from './components/PatternEditor'
 import { PieceTabs } from './components/PieceTabs'
 import { PrintPanel } from './components/PrintPanel'
-import { useT } from './i18n'
 import {
   designReducer,
   emptyDesign,
@@ -16,11 +15,10 @@ import {
   type PrintPieceId,
 } from './editor/design'
 import { loadPrintImage } from './editor/images'
+import { defaultZone, isPrintOk, placeInZone, zoneById } from './editor/zones'
+import { fmt, useT } from './i18n'
 import { updatePrintTextures } from './editor/printTextures'
 
-/** Куда ставим новый принт: на груди/спине — 80 мм ниже горловины, на рукаве — по центру. */
-const NEW_PRINT_GAP_FROM_NECK_MM = 80
-const NEW_PRINT_MAX_SHARE = { torso: { w: 0.5, h: 0.5 }, sleeve: { w: 0.3, h: 0.6 } }
 
 export function App() {
   const t = useT()
@@ -44,24 +42,32 @@ export function App() {
 
   const upload = async (file: File) => {
     const img = await loadPrintImage(file, newId('img'))
+    // Новый принт сразу встаёт в основную зону детали (по центру, к верху зоны) и уменьшается, если не влезает.
+    const zone = defaultZone(piece)
+    const base = { widthMm: img.defaultWidthMm, heightMm: img.defaultHeightMm, angle: 0 }
     const p = pieceById(piece)
     const ref = pieceReference(p)
-    const share = ref.kind === 'neck' ? NEW_PRINT_MAX_SHARE.torso : NEW_PRINT_MAX_SHARE.sleeve
-    const k = Math.min(1, (p.widthMm * share.w) / img.defaultWidthMm, (p.heightMm * share.h) / img.defaultHeightMm)
-    const w = img.defaultWidthMm * k
-    const h = img.defaultHeightMm * k
     const item: PrintItem = {
       id: newId('print'),
       imageId: img.id,
       cx: ref.centreX,
-      cy: ref.kind === 'neck' ? ref.topY + NEW_PRINT_GAP_FROM_NECK_MM + h / 2 : p.heightMm * 0.45,
-      widthMm: w,
-      heightMm: h,
-      angle: 0,
+      cy: p.heightMm / 2,
+      zoneId: null,
+      ...base,
+      ...(zone ? placeInZone(base, zone) : {}),
     }
     dispatch({ type: 'add', piece, item })
     setSelectedId(item.id)
   }
+
+  const moveToZone = (zoneId: string) => {
+    const zone = zoneById(zoneId)
+    if (!selected || !zone) return
+    dispatch({ type: 'update', piece, id: selected.id, patch: placeInZone(selected, zone) })
+  }
+
+  const zoneLabel = (zone: { nameKey: keyof typeof t; widthMm: number; heightMm: number }, full: boolean) =>
+    full ? fmt(t.zoneLabel, { name: t[zone.nameKey], w: zone.widthMm, h: zone.heightMm }) : t[zone.nameKey]
 
   const deleteSelected = useCallback(() => {
     if (!selectedId) return
@@ -80,19 +86,22 @@ export function App() {
   }, [deleteSelected])
 
   const counts = Object.fromEntries(Object.entries(design).map(([k, v]) => [k, v.length])) as Record<PrintPieceId, number>
+  const problems = Object.fromEntries(
+    Object.entries(design).map(([k, v]) => [k, v.some((it) => !isPrintOk(it))]),
+  ) as Record<PrintPieceId, boolean>
 
   return (
     <div className="app">
       <aside className="panel">
         <h1 className="app-title">{t.appTitle}</h1>
-        <PrintPanel piece={piece} selected={selected} onUpload={upload} onDelete={deleteSelected} />
+        <PrintPanel piece={piece} selected={selected} onUpload={upload} onDelete={deleteSelected} onZone={moveToZone} />
         <section className="card">
           <h2 className="card-title">{t.fabricSection}</h2>
           <FabricColorControl value={fabricColor} onChange={setFabricColor} />
         </section>
       </aside>
       <section className="editor" aria-label={t.editorLabel}>
-        <PieceTabs value={piece} onChange={changePiece} counts={counts} />
+        <PieceTabs value={piece} onChange={changePiece} counts={counts} problems={problems} />
         <PatternEditor
           piece={piece}
           items={design[piece]}
@@ -100,6 +109,7 @@ export function App() {
           selectedId={selectedId}
           onSelect={setSelectedId}
           dispatch={dispatch}
+          zoneLabel={zoneLabel}
         />
         <div className="editor-hint">{t.editorHint}</div>
       </section>
