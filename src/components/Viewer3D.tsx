@@ -12,6 +12,7 @@ import {
 import * as THREE from 'three'
 import { modelUrl } from '../config/garment'
 import { useT } from '../i18n'
+import { ClothSway, injectSway } from './clothSway'
 
 // Модель: Y вверх, перед смотрит на +Z, линия плеча около y=0, низ около y=-0.67 м.
 const MODEL_OFFSET_Y = 0.33
@@ -30,6 +31,7 @@ function makeFabricMaterial(name: string): THREE.MeshPhysicalMaterial {
   })
   // Изнанка (видна через горловину и низ) чуть темнее, как на фото с невидимым манекеном.
   mat.onBeforeCompile = (shader) => {
+    injectSway(shader)
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
       '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= 0.72;',
@@ -50,6 +52,10 @@ function Tshirt({ color }: { color: string }) {
       const name = (mesh.material as THREE.Material).name
       const mat = makeFabricMaterial(name)
       mesh.material = mat
+      // Тень должна деформироваться вместе с тканью.
+      const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })
+      depth.onBeforeCompile = injectSway
+      mesh.customDepthMaterial = depth
       mesh.castShadow = true
       mesh.receiveShadow = true
       mats.push(mat)
@@ -130,6 +136,7 @@ export function Viewer3D({ color }: { color: string }) {
           minPolarAngle={Math.PI * 0.15}
           maxPolarAngle={Math.PI * 0.62}
         />
+        <ClothSway />
       </Canvas>
       <div className="viewer-hint">{t.viewerHint}</div>
     </div>
