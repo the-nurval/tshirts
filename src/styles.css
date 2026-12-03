@@ -1,0 +1,219 @@
+/* Сетка 4 px: все размеры и отступы кратны 4.
+   Вложенные радиусы: радиус внутреннего = радиус внешнего − отступ между ними
+   (карточка 20 px, внутренний отступ 12 px → элементы внутри 8 px). */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --card-radius: 20px;
+  --card-padding: var(--space-3);
+  --control-radius: calc(var(--card-radius) - var(--card-padding)); /* 8px */
+  --control-height: 40px;
+
+  --panel-width: 320px;
+
+  --bg: #f4f4f2;
+  --stage-bg: #e9e9e6;
+  --surface: #ffffff;
+  --border: #dcdcd8;
+  --text: #1c1c1a;
+  --text-muted: #6b6b66;
+  --danger: #c0392b;
+  --focus: #2f6fed;
+
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+}
+
+h1,
+h2 {
+  margin: 0;
+}
+
+/* ---------- Раскладка: телефон — 3D сверху, панель снизу; от 768 px — панель слева, 3D справа */
+.app {
+  display: grid;
+  height: 100dvh;
+  grid-template-rows: 56dvh 1fr;
+}
+
+.stage {
+  order: 0;
+  min-height: 0;
+  background: var(--stage-bg);
+}
+
+.panel {
+  order: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .app {
+    grid-template-rows: none;
+    grid-template-columns: var(--panel-width) 1fr;
+  }
+  .panel {
+    order: 0;
+    padding: var(--space-6) var(--space-4);
+    border-right: 1px solid var(--border);
+  }
+  .stage {
+    order: 1;
+  }
+}
+
+.app-title {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+/* ---------- Карточки и поля */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: var(--card-padding);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.card-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field-label {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.field-error {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--danger);
+}
+
+.color-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.color-swatch {
+  width: var(--control-height);
+  height: var(--control-height);
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+.color-swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.color-swatch::-webkit-color-swatch {
+  border: none;
+}
+.color-swatch::-moz-color-swatch {
+  border: none;
+}
+
+.text-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  font: inherit;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  text-transform: uppercase;
+  color: var(--text);
+  background: var(--surface);
+}
+.text-input.is-invalid {
+  border-color: var(--danger);
+}
+
+.text-input:focus-visible,
+.color-swatch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- 3D */
+.viewer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  touch-action: none; /* жесты пальцем уходят в 3D, а не в прокрутку страницы */
+}
+
+.viewer-hint {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-3);
+  transform: translateX(-50%);
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.72);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+  text-align: center;
+  width: max-content;
+  max-width: calc(100% - var(--space-8));
+  pointer-events: none;
+}
+
+.viewer-loading {
+  padding: var(--space-2) var(--space-4);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+}

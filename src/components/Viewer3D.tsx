@@ -1,0 +1,139 @@
+import { Suspense, useEffect, useMemo } from 'react'
+import { Canvas } from '@react-three/fiber'
+import {
+  Bounds,
+  ContactShadows,
+  Environment,
+  Html,
+  Lightformer,
+  OrbitControls,
+  useGLTF,
+} from '@react-three/drei'
+import * as THREE from 'three'
+import { modelUrl } from '../config/garment'
+import { useT } from '../i18n'
+
+// Модель: Y вверх, перед смотрит на +Z, линия плеча около y=0, низ около y=-0.67 м.
+const MODEL_OFFSET_Y = 0.33
+const FLOOR_Y = -0.36
+
+function makeFabricMaterial(name: string): THREE.MeshPhysicalMaterial {
+  const mat = new THREE.MeshPhysicalMaterial({
+    name,
+    color: '#ffffff',
+    roughness: 0.88,
+    metalness: 0,
+    sheen: 0.6,
+    sheenRoughness: 0.8,
+    sheenColor: new THREE.Color('#ffffff'),
+    side: THREE.DoubleSide,
+  })
+  // Изнанка (видна через горловину и низ) чуть темнее, как на фото с невидимым манекеном.
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= 0.72;',
+    )
+  }
+  return mat
+}
+
+function Tshirt({ color }: { color: string }) {
+  const gltf = useGLTF(modelUrl)
+
+  const { scene, materials } = useMemo(() => {
+    const root = gltf.scene.clone(true)
+    const mats: THREE.MeshPhysicalMaterial[] = []
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh
+      if (!mesh.isMesh) return
+      const name = (mesh.material as THREE.Material).name
+      const mat = makeFabricMaterial(name)
+      mesh.material = mat
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      mats.push(mat)
+    })
+    return { scene: root, materials: mats }
+  }, [gltf])
+
+  useEffect(() => {
+    for (const m of materials) {
+      m.color.set(color)
+      m.sheenColor.set(color).lerp(new THREE.Color('#ffffff'), 0.5)
+    }
+  }, [color, materials])
+
+  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
+
+  return <primitive object={scene} position={[0, MODEL_OFFSET_Y, 0]} />
+}
+
+function Loader() {
+  const t = useT()
+  return (
+    <Html center>
+      <div className="viewer-loading">{t.loadingModel}</div>
+    </Html>
+  )
+}
+
+export function Viewer3D({ color }: { color: string }) {
+  const t = useT()
+  return (
+    <div className="viewer">
+      <Canvas
+        shadows={{ type: THREE.PCFShadowMap }}
+        dpr={[1, 2]}
+        camera={{ position: [0, 0.1, 2.4], fov: 30, near: 0.05, far: 20 }}
+        gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping }}
+      >
+        <ambientLight intensity={0.3} />
+        <directionalLight
+          position={[1.4, 1.8, 2.6]}
+          intensity={1.8}
+          castShadow
+          shadow-mapSize={[2048, 2048]}
+          shadow-bias={-0.0004}
+          shadow-normalBias={0.02}
+          shadow-radius={6}
+          shadow-camera-left={-0.6}
+          shadow-camera-right={0.6}
+          shadow-camera-top={0.6}
+          shadow-camera-bottom={-0.6}
+          shadow-camera-near={0.5}
+          shadow-camera-far={6}
+        />
+        {/* Студийный свет без внешних HDR-файлов: светящиеся панели вокруг модели. */}
+        <Environment resolution={256}>
+          <Lightformer form="rect" intensity={3} position={[0, 1, 3]} scale={[4, 3, 1]} />
+          <Lightformer form="rect" intensity={2} position={[0, 3, 0]} scale={[4, 4, 1]} />
+          <Lightformer form="rect" intensity={1.5} position={[-3, 1, 1]} scale={[3, 3, 1]} />
+          <Lightformer form="rect" intensity={1.5} position={[3, 1, -1]} scale={[3, 3, 1]} />
+          <Lightformer form="rect" intensity={1.2} position={[0, 1, -3]} scale={[4, 3, 1]} />
+        </Environment>
+
+        <Suspense fallback={<Loader />}>
+          <Bounds fit observe margin={1.15}>
+            <Tshirt color={color} />
+          </Bounds>
+          <ContactShadows position={[0, FLOOR_Y, 0]} opacity={0.35} scale={2} blur={2.4} far={0.8} resolution={512} />
+        </Suspense>
+
+        <OrbitControls
+          makeDefault
+          enablePan={false}
+          enableDamping
+          dampingFactor={0.08}
+          minDistance={0.8}
+          maxDistance={4}
+          minPolarAngle={Math.PI * 0.15}
+          maxPolarAngle={Math.PI * 0.62}
+        />
+      </Canvas>
+      <div className="viewer-hint">{t.viewerHint}</div>
+    </div>
+  )
+}
+
+useGLTF.preload(modelUrl)
