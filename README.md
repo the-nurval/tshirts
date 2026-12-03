@@ -5,6 +5,10 @@
 
 Стек: Vite + React + TypeScript, Three.js (@react-three/fiber, drei), Fabric.js v6. Без бэкенда.
 
+## Онлайн-версия
+
+https://the-nurval.github.io/tshirts/ — обновляется автоматически после каждого пуша в `main` (GitHub Actions → GitHub Pages).
+
 ## Запуск
 
 Нужен Node.js 20+.
