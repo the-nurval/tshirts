@@ -1,0 +1,39 @@
+import { useT } from '../i18n'
+import { printablePieces, type PrintPieceId } from '../editor/design'
+
+/** Название детали на текущем языке. */
+export function usePieceName() {
+  const t = useT()
+  const names: Record<PrintPieceId, string> = {
+    front: t.pieceFront,
+    back: t.pieceBack,
+    sleeve_left: t.pieceSleeveLeft,
+    sleeve_right: t.pieceSleeveRight,
+  }
+  return (id: PrintPieceId) => names[id]
+}
+
+export function PieceTabs({ value, onChange, counts }: {
+  value: PrintPieceId
+  onChange: (id: PrintPieceId) => void
+  counts: Record<PrintPieceId, number>
+}) {
+  const name = usePieceName()
+  return (
+    <div className="tabs" role="tablist">
+      {printablePieces.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          role="tab"
+          aria-selected={p.id === value}
+          className="tab"
+          onClick={() => onChange(p.id)}
+        >
+          {name(p.id)}
+          {counts[p.id] > 0 && <span className="tab-badge">{counts[p.id]}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}

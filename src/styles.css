@@ -54,41 +54,76 @@ h2 {
   margin: 0;
 }
 
-/* ---------- Раскладка: телефон — 3D сверху, панель снизу; от 768 px — панель слева, 3D справа */
+/* ---------- Раскладка
+   Телефон: 3D сверху, выкройка посередине, панель снизу (без прокрутки страницы — жесты уходят в 3D и выкройку).
+   Планшет (от 768 px): панель слева, справа выкройка над 3D.
+   Десктоп (от 1200 px): панель | выкройка | 3D. */
 .app {
   display: grid;
   height: 100dvh;
-  grid-template-rows: 56dvh 1fr;
+  grid-template-columns: 100%;
+  grid-template-rows: 30dvh minmax(0, 1fr) auto;
+  grid-template-areas: 'stage' 'editor' 'panel';
 }
 
 .stage {
-  order: 0;
+  grid-area: stage;
   min-height: 0;
+  min-width: 0;
   background: var(--stage-bg);
 }
 
-.panel {
-  order: 1;
+.editor {
+  grid-area: editor;
   min-height: 0;
+  min-width: 0;
+}
+
+.panel {
+  grid-area: panel;
+  min-height: 0;
+  max-height: 28dvh;
   overflow-y: auto;
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.panel .app-title {
+  display: none;
 }
 
 @media (min-width: 768px) {
   .app {
-    grid-template-rows: none;
-    grid-template-columns: var(--panel-width) 1fr;
+    grid-template-columns: var(--panel-width) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'panel editor' 'panel stage';
   }
   .panel {
-    order: 0;
+    max-height: none;
     padding: var(--space-6) var(--space-4);
+    gap: var(--space-4);
+    border-top: none;
     border-right: 1px solid var(--border);
   }
-  .stage {
-    order: 1;
+  .panel .app-title {
+    display: block;
+  }
+  .editor {
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+@media (min-width: 1200px) {
+  .app {
+    grid-template-columns: var(--panel-width) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'panel editor stage';
+  }
+  .editor {
+    border-bottom: none;
+    border-right: 1px solid var(--border);
   }
 }
 
@@ -216,4 +251,130 @@ h2 {
   font-size: 14px;
   line-height: 20px;
   white-space: nowrap;
+}
+
+.field-hint,
+.muted {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+/* ---------- Кнопки */
+.button {
+  height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.button:hover {
+  background: var(--bg);
+}
+.button-primary {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface);
+}
+.button-primary:hover {
+  background: #33332f;
+}
+.button:focus-visible,
+.tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Данные принта */
+.stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.stats dt {
+  color: var(--text-muted);
+}
+.stats dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Редактор выкройки */
+.editor {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3) 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+
+.tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.tab[aria-selected='true'] {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Значок внутри вкладки: радиус = радиус вкладки − отступ (8 − 4). */
+.tab-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--space-1);
+  border-radius: calc(var(--control-radius) - var(--space-1));
+  background: var(--text);
+  color: var(--surface);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.editor-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  touch-action: none;
+  overflow: hidden;
+}
+
+.editor-hint {
+  flex: none;
+  padding: 0 var(--space-3) var(--space-2);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+  text-align: center;
 }

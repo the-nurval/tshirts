@@ -1,0 +1,79 @@
+import { garment, type GarmentPiece, type PieceId } from '../config/garment'
+
+/** Принт на детали. Все размеры — в мм в системе координат детали (от левого верхнего угла габарита, y вниз). */
+export interface PrintItem {
+  id: string
+  imageId: string
+  /** Центр принта. */
+  cx: number
+  cy: number
+  /** Размер без учёта поворота. */
+  widthMm: number
+  heightMm: number
+  /** Поворот по часовой стрелке, градусы. */
+  angle: number
+}
+
+export type PrintPieceId = Exclude<PieceId, 'neck'>
+export type Design = Record<PrintPieceId, PrintItem[]>
+
+export const printablePieces = garment.pieces.filter((p) => p.printable) as (GarmentPiece & { id: PrintPieceId })[]
+
+export function pieceById(id: PrintPieceId) {
+  return printablePieces.find((p) => p.id === id)!
+}
+
+export const emptyDesign: Design = { front: [], back: [], sleeve_left: [], sleeve_right: [] }
+
+export type DesignAction =
+  | { type: 'add'; piece: PrintPieceId; item: PrintItem }
+  | { type: 'update'; piece: PrintPieceId; id: string; patch: Partial<PrintItem> }
+  | { type: 'remove'; piece: PrintPieceId; id: string }
+
+export function designReducer(state: Design, action: DesignAction): Design {
+  const list = state[action.piece]
+  switch (action.type) {
+    case 'add':
+      return { ...state, [action.piece]: [...list, action.item] }
+    case 'update':
+      return { ...state, [action.piece]: list.map((it) => (it.id === action.id ? { ...it, ...action.patch } : it)) }
+    case 'remove':
+      return { ...state, [action.piece]: list.filter((it) => it.id !== action.id) }
+  }
+}
+
+/** Опорные точки детали: центральная линия (x) и верхняя опорная точка (y) — горловина или верх рукава. */
+export function pieceReference(piece: GarmentPiece): { centreX: number; topY: number; kind: 'neck' | 'sleeveTop' } {
+  const neck = piece.landmarks.neckCenter
+  if (neck) return { centreX: neck[0], topY: neck[1], kind: 'neck' }
+  const cap = piece.landmarks.capTop
+  return { centreX: cap[0], topY: cap[1], kind: 'sleeveTop' }
+}
+
+/** Габарит принта с учётом поворота. */
+export function rotatedHalfSize(item: PrintItem) {
+  const a = (item.angle * Math.PI) / 180
+  const c = Math.abs(Math.cos(a))
+  const s = Math.abs(Math.sin(a))
+  return {
+    halfW: (item.widthMm / 2) * c + (item.heightMm / 2) * s,
+    halfH: (item.widthMm / 2) * s + (item.heightMm / 2) * c,
+  }
+}
+
+/** Отступы для показа: от горловины (верх рукава) до верхнего края принта и от центральной линии до центра принта. */
+export function printOffsets(piece: GarmentPiece, item: PrintItem) {
+  const ref = pieceReference(piece)
+  const { halfH } = rotatedHalfSize(item)
+  return {
+    kind: ref.kind,
+    fromTopMm: item.cy - halfH - ref.topY,
+    fromCentreMm: item.cx - ref.centreX,
+  }
+}
+
+let counter = 0
+export function newId(prefix: string) {
+  counter += 1
+  return `${prefix}${Date.now().toString(36)}${counter}`
+}

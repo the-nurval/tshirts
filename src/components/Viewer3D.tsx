@@ -13,6 +13,7 @@ import * as THREE from 'three'
 import { modelUrl } from '../config/garment'
 import { useT } from '../i18n'
 import { ClothSway, injectSway } from './clothSway'
+import { printTexture } from '../editor/printTextures'
 
 // Модель: Y вверх, перед смотрит на +Z, линия плеча около y=0, низ около y=-0.67 м.
 const MODEL_OFFSET_Y = 0.33
@@ -28,14 +29,25 @@ function makeFabricMaterial(name: string): THREE.MeshPhysicalMaterial {
     sheenRoughness: 0.8,
     sheenColor: new THREE.Color('#ffffff'),
     side: THREE.DoubleSide,
+    map: printTexture(name),
   })
   // Изнанка (видна через горловину и низ) чуть темнее, как на фото с невидимым манекеном.
   mat.onBeforeCompile = (shader) => {
     injectSway(shader)
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= 0.72;',
-    )
+    shader.fragmentShader = shader.fragmentShader
+      // Принт лежит поверх цвета ткани по своей прозрачности (стандартная карта бы умножала цвета).
+      // Изнутри футболки принт не виден.
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+  vec4 printTexel = texture2D(map, vMapUv);
+  if (gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, printTexel.rgb, printTexel.a);
+#endif`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= 0.72;',
+      )
   }
   return mat
 }
