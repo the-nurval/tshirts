@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -32,6 +33,8 @@ Z0 = 0.02               # высота линии плеча выкройки (y
 ARM_ANGLE = math.radians(40)  # угол руки от вертикали
 SLEEVE_AXIS_START = (0.186, -0.088)  # (|x|, z) начала оси рукава, м
 SIM_FRAMES = 160
+SMOOTH_ITERS = int(os.environ.get("SMOOTH_ITERS", 6))   # сглаживание формы
+SHADE_ITERS = int(os.environ.get("SHADE_ITERS", 60))     # доп. сглаживание только для освещения
 
 PIECES = ["front", "back", "sleeve_left", "sleeve_right", "neck"]
 
@@ -284,7 +287,7 @@ def main():
     s.tension_stiffness = 15
     s.compression_stiffness = 40
     s.shear_stiffness = 5
-    s.bending_stiffness = 0.5
+    s.bending_stiffness = float(os.environ.get("BENDING", 20))
     s.tension_damping = 5
     s.use_sewing_springs = True
     s.sewing_force_max = 6.0
@@ -300,7 +303,11 @@ def main():
     mod.point_cache.frame_end = SIM_FRAMES
     scene.frame_start, scene.frame_end = 1, SIM_FRAMES
 
-    for f in range(1, SIM_FRAMES + 1):
+    cache = os.environ.get("SIM_CACHE")  # для отладки: повторно использовать результат симуляции
+    frames = range(1, SIM_FRAMES + 1)
+    if cache and Path(cache).exists():
+        frames = []
+    for f in frames:
         scene.frame_set(f)
         if f % 10 == 0:
             dgf = bpy.context.evaluated_depsgraph_get()
@@ -308,8 +315,13 @@ def main():
             print(f"  кадр {f}/{SIM_FRAMES}: z {co[:, 2].min():.3f}..{co[:, 2].max():.3f}, "
                   f"x {co[:, 0].min():.3f}..{co[:, 0].max():.3f}, g={s.effector_weights.gravity:.2f}", flush=True)
 
-    dg = bpy.context.evaluated_depsgraph_get()
-    sim = np.array([v.co[:] for v in cloth.evaluated_get(dg).data.vertices])
+    if frames:
+        dg = bpy.context.evaluated_depsgraph_get()
+        sim = np.array([v.co[:] for v in cloth.evaluated_get(dg).data.vertices])
+        if cache:
+            np.save(cache, sim)
+    else:
+        sim = np.load(cache)
     assert len(sim) == len(all_pos)
 
     sew_gap = np.array([np.linalg.norm(sim[a] - sim[b]) for a, b in pairs])
@@ -361,6 +373,16 @@ def main():
                 if i != root:
                     targetmap[bverts[i]] = bverts[root]
     bmesh.ops.weld_verts(bm, targetmap=targetmap)
+    # единое направление граней по всей футболке (иначе на швах нормали гасят друг друга)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bm.normal_update()
+    centre = Vector(np.mean([v.co[:] for v in bm.verts], axis=0))
+    if sum((f.calc_center_median() - centre).dot(f.normal) * f.calc_area() for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+    shade_normals = smooth_surface(bm)
+    shade_layer = bm.verts.layers.float_vector.new("shade_n")
+    for v, n in zip(bm.verts, shade_normals):
+        v[shade_layer] = Vector(n)
     bm.normal_update()
 
 
@@ -429,6 +451,11 @@ def main():
     bm.free()
     for p in out_me.polygons:
         p.use_smooth = True
+    sn = out_me.attributes["shade_n"].data
+    vn = [tuple(sn[i].vector) if sn[i].vector.length > 0.5 else tuple(v.normal)  # у бейки — свои нормали
+          for i, v in enumerate(out_me.vertices)]
+    out_me.normals_split_custom_set_from_vertices(vn)
+    out_me.attributes.remove(out_me.attributes["shade_n"])
     shirt = bpy.data.objects.new("Tshirt", out_me)
     scene.collection.objects.link(shirt)
     for pid in PIECES:
@@ -461,6 +488,62 @@ def main():
         render_previews(shirt, body, pc, preview_dir)
 
 
+def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=-0.53):
+    """Сглаживание Таубина: убирает мелкие заломы и рябь, почти не уменьшая объём.
+    Края (низ, манжеты, горловина) сглаживаются только вдоль самого края — он становится ровной линией."""
+    verts = list(bm.verts)
+    idx = {v: i for i, v in enumerate(verts)}
+    src, dst = [], []
+    for v in verts:
+        for e in v.link_edges:
+            if v.is_boundary and not e.is_boundary:
+                continue
+            src.append(idx[v])
+            dst.append(idx[e.other_vert(v)])
+    src, dst = np.array(src), np.array(dst)
+    deg = np.bincount(src, minlength=len(verts)).astype(float)[:, None]
+    co = np.array([v.co[:] for v in verts])
+    tris = np.array([[idx[v] for v in f.verts[:3]] for f in bm.faces])
+    boundary = np.array([v.is_boundary for v in verts])
+
+    def vertex_normals(co):
+        fn = np.cross(co[tris[:, 1]] - co[tris[:, 0]], co[tris[:, 2]] - co[tris[:, 0]])
+        vn = np.zeros_like(co)
+        for k in range(3):
+            np.add.at(vn, tris[:, k], fn)
+        return vn / np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12)
+
+    def step(co, k, n):
+        acc = np.zeros_like(co)
+        np.add.at(acc, src, co[dst])
+        d = acc / np.maximum(deg, 1) - co
+        # внутри поверхности двигаем только по нормали: ткань не «съезжает» и принт не искажается
+        d_n = n * np.sum(d * n, axis=1, keepdims=True)
+        d = np.where(boundary[:, None], d, d_n)
+        return co + k * d
+
+    for _ in range(iters):
+        n = vertex_normals(co)
+        co = step(step(co, lam, n), mu, n)
+    for v, c in zip(verts, co):
+        v.co = Vector(c)
+    # Для освещения берём нормали ещё более гладкой копии: мелкая рябь не видна, а форма и
+    # раскрой (а значит, и размер принта) не меняются.
+    shade = co.copy()
+    for _ in range(shade_iters):
+        n = vertex_normals(shade)
+        shade = step(step(shade, lam, n), mu, n)
+    return vertex_normals(shade)
+
+
+def dist_to_outline(p, outline):
+    q = np.array(outline, dtype=float)
+    a, b = q, np.roll(q, -1, axis=0)
+    ab = b - a
+    t = np.clip(np.sum((p - a) * ab, 1) / np.maximum(np.sum(ab * ab, 1), 1e-12), 0, 1)
+    return float(np.min(np.linalg.norm(a + ab * t[:, None] - p, axis=1)))
+
+
 def distortion_report(me, pc):
     """Растяжение UV → 3D по треугольникам (1.0 = без искажений), в мм."""
     me.calc_loop_triangles()
@@ -481,7 +564,9 @@ def distortion_report(me, pc):
             continue
         J = E3 @ np.linalg.inv(E2)
         sv = np.linalg.svd(J, compute_uv=False)
-        stats.setdefault(pid, []).append((sv[0], sv[1], abs(np.linalg.det(E2)) / 2))
+        c = (p2[0] + p2[1] + p2[2]) / 3
+        stats.setdefault(pid, []).append((sv[0], sv[1], abs(np.linalg.det(E2)) / 2,
+                                          dist_to_outline(c, info["outline"])))
     out = {}
     for pid, arr in stats.items():
         a = np.array(arr)
@@ -492,6 +577,8 @@ def distortion_report(me, pc):
             "растяжение_среднее_%": round(float((dev * w).sum() * 100), 2),
             "растяжение_p95_%": round(float(np.percentile(dev, 95) * 100), 2),
             "площадь_3D_к_выкройке": round(float(area3), 4),
+            # дальше 50 мм от краёв детали — там, где обычно печатают
+            "растяжение_p95_вдали_от_швов_%": round(float(np.percentile(dev[a[:, 3] > 50], 95) * 100), 2),
         }
     return out
 

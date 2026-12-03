@@ -94,10 +94,10 @@ export function Viewer3D({ color }: { color: string }) {
         camera={{ position: [0, 0.1, 2.4], fov: 30, near: 0.05, far: 20 }}
         gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping }}
       >
-        <ambientLight intensity={0.3} />
+        <ambientLight intensity={0.15} />
         <directionalLight
-          position={[1.4, 1.8, 2.6]}
-          intensity={1.8}
+          position={[1.8, 2.0, 2.2]}
+          intensity={1.6}
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-bias={-0.0004}
@@ -112,7 +112,7 @@ export function Viewer3D({ color }: { color: string }) {
         />
         {/* Студийный свет без внешних HDR-файлов: светящиеся панели вокруг модели. */}
         <Environment resolution={256}>
-          <Lightformer form="rect" intensity={3} position={[0, 1, 3]} scale={[4, 3, 1]} />
+          <Lightformer form="rect" intensity={1.6} position={[0, 1, 3]} scale={[4, 3, 1]} />
           <Lightformer form="rect" intensity={2} position={[0, 3, 0]} scale={[4, 4, 1]} />
           <Lightformer form="rect" intensity={1.5} position={[-3, 1, 1]} scale={[3, 3, 1]} />
           <Lightformer form="rect" intensity={1.5} position={[3, 1, -1]} scale={[3, 3, 1]} />
