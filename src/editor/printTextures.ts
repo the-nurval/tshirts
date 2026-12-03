@@ -33,8 +33,11 @@ export function printTexture(material: string): THREE.CanvasTexture | null {
   return pieces.get(material as PrintPieceId)?.texture ?? null
 }
 
-/** Рисует принты на холсте в масштабе ppm (пикселей на мм). Используется и для превью, и для экспорта. */
-export function drawPrints(ctx: CanvasRenderingContext2D, items: PrintItem[], ppm: number) {
+/**
+ * Рисует принты на холсте в масштабе ppm (пикселей на мм); (originX, originY) — точка детали в мм,
+ * которая попадёт в левый верхний угол холста. Используется и для превью, и для экспорта.
+ */
+export function drawPrints(ctx: CanvasRenderingContext2D, items: PrintItem[], ppm: number, originX = 0, originY = 0) {
   ctx.save()
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
@@ -42,7 +45,7 @@ export function drawPrints(ctx: CanvasRenderingContext2D, items: PrintItem[], pp
   for (const it of items) {
     const img = getImage(it.imageId)
     if (!img) continue
-    ctx.setTransform(ppm, 0, 0, ppm, 0, 0)
+    ctx.setTransform(ppm, 0, 0, ppm, -originX * ppm, -originY * ppm)
     ctx.translate(it.cx, it.cy)
     ctx.rotate((it.angle * Math.PI) / 180)
     ctx.drawImage(img.element, -it.widthMm / 2, -it.heightMm / 2, it.widthMm, it.heightMm)

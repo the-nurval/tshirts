@@ -37,6 +37,18 @@ export const ru = {
   zoneOverflow: 'Выходит за зону «{zone}» на {mm} мм',
   zoneOk: 'В зоне',
   tabHasProblems: 'есть принты вне зоны',
+  exportSection: 'Экспорт',
+  exportPrintFiles: 'Файлы для печати',
+  exportHint: 'PNG, 300 dpi, прозрачный фон, реальный размер. Файл обрезан по принтам детали.',
+  exportEmpty: 'Добавьте принт, чтобы скачать файлы для печати.',
+  exportPiece: 'Скачать',
+  exportAll: 'Скачать все файлы',
+  exportBusy: 'Готовлю…',
+  exportTooLarge: 'Файл «{piece}» слишком большой для этого устройства. Попробуйте на компьютере.',
+  exportZoneWarning: 'Есть принты, которые выходят за зону печати. Проверьте перед печатью.',
+  exportMockup: 'Мокап (PNG)',
+  exportMockupHint: 'Снимок 3D-вида как сейчас на экране, прозрачный фон.',
+  exportMockupFailed: 'Не получилось сделать снимок 3D. Попробуйте ещё раз.',
   editorHint: 'Тяните принт; углы — размер, маркер сверху — поворот',
 } as const
 

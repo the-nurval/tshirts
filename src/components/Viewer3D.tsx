@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useThree } from '@react-three/fiber'
 import {
   Bounds,
   ContactShadows,
@@ -14,6 +14,7 @@ import { modelUrl } from '../config/garment'
 import { useT } from '../i18n'
 import { ClothSway, injectSway } from './clothSway'
 import { printTexture } from '../editor/printTextures'
+import { mockup } from '../editor/mockup'
 
 // Модель: Y вверх, перед смотрит на +Z, линия плеча около y=0, низ около y=-0.67 м.
 const MODEL_OFFSET_Y = 0.33
@@ -87,6 +88,33 @@ function Tshirt({ color }: { color: string }) {
   return <primitive object={scene} position={[0, MODEL_OFFSET_Y, 0]} />
 }
 
+/**
+ * Регистрирует снимок для мокапа: один кадр рендерится в увеличенном разрешении (длинная сторона — longSidePx)
+ * и сразу сохраняется в PNG. Фон прозрачный, мягкая тень под футболкой остаётся.
+ */
+function MockupCapture() {
+  const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
+  const camera = useThree((s) => s.camera)
+  const size = useThree((s) => s.size)
+  useEffect(() => {
+    mockup.capture = (longSidePx) => {
+      const prev = gl.getPixelRatio()
+      gl.setPixelRatio(longSidePx / Math.max(size.width, size.height))
+      gl.render(scene, camera)
+      // toBlob копирует кадр сразу, до того как браузер очистит буфер WebGL.
+      const result = new Promise<Blob | null>((resolve) => gl.domElement.toBlob(resolve, 'image/png'))
+      gl.setPixelRatio(prev)
+      gl.render(scene, camera)
+      return result
+    }
+    return () => {
+      mockup.capture = null
+    }
+  }, [gl, scene, camera, size])
+  return null
+}
+
 function Loader() {
   const t = useT()
   return (
@@ -149,6 +177,7 @@ export function Viewer3D({ color }: { color: string }) {
           maxPolarAngle={Math.PI * 0.62}
         />
         <ClothSway />
+        <MockupCapture />
       </Canvas>
       <div className="viewer-hint">{t.viewerHint}</div>
     </div>

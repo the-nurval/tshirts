@@ -4,6 +4,7 @@ import { FabricColorControl } from './components/FabricColorControl'
 import { PatternEditor } from './components/PatternEditor'
 import { PieceTabs } from './components/PieceTabs'
 import { PrintPanel } from './components/PrintPanel'
+import { ExportPanel } from './components/ExportPanel'
 import {
   designReducer,
   emptyDesign,
@@ -99,6 +100,7 @@ export function App() {
           <h2 className="card-title">{t.fabricSection}</h2>
           <FabricColorControl value={fabricColor} onChange={setFabricColor} />
         </section>
+        <ExportPanel design={design} />
       </aside>
       <section className="editor" aria-label={t.editorLabel}>
         <PieceTabs value={piece} onChange={changePiece} counts={counts} problems={problems} />
