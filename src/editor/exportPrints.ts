@@ -52,7 +52,7 @@ export async function renderPiecePng(piece: PrintPieceId, items: PrintItem[]) {
   const ctx = canvas.getContext('2d')
   // Браузер молча отдаёт пустой холст, если он больше, чем позволяет устройство.
   if (!ctx || canvas.width !== widthPx || canvas.height !== heightPx) throw new ExportTooLargeError()
-  drawPrints(ctx, items, PX_PER_MM, b.x, b.y)
+  drawPrints(ctx, items, PX_PER_MM, b.x, b.y, true)
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
   canvas.width = canvas.height = 0 // освободить память сразу
   if (!blob) throw new ExportTooLargeError()

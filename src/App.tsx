@@ -16,6 +16,7 @@ import {
   type PrintPieceId,
 } from './editor/design'
 import { loadPrintImage } from './editor/images'
+import type { PrintEffect } from './editor/effects'
 import { defaultZone, isPrintOk, placeInZone, zoneById } from './editor/zones'
 import { fmt, useT } from './i18n'
 import { updatePrintTextures } from './editor/printTextures'
@@ -54,6 +55,7 @@ export function App() {
       cx: ref.centreX,
       cy: p.heightMm / 2,
       zoneId: null,
+      effect: null,
       ...base,
       ...(zone ? placeInZone(base, zone) : {}),
     }
@@ -65,6 +67,10 @@ export function App() {
     const zone = zoneById(zoneId)
     if (!selected || !zone) return
     dispatch({ type: 'update', piece, id: selected.id, patch: placeInZone(selected, zone) })
+  }
+
+  const setEffect = (effect: PrintEffect | null) => {
+    if (selected) dispatch({ type: 'update', piece, id: selected.id, patch: { effect } })
   }
 
   const zoneLabel = (zone: { nameKey: keyof typeof t; widthMm: number; heightMm: number }, full: boolean) =>
@@ -95,7 +101,7 @@ export function App() {
     <div className="app">
       <aside className="panel">
         <h1 className="app-title">{t.appTitle}</h1>
-        <PrintPanel piece={piece} selected={selected} onUpload={upload} onDelete={deleteSelected} onZone={moveToZone} />
+        <PrintPanel piece={piece} selected={selected} onUpload={upload} onDelete={deleteSelected} onZone={moveToZone} onEffect={setEffect} fabricColor={fabricColor} />
         <section className="card">
           <h2 className="card-title">{t.fabricSection}</h2>
           <FabricColorControl value={fabricColor} onChange={setFabricColor} />

@@ -440,3 +440,37 @@ h2 {
   opacity: 0.5;
   cursor: default;
 }
+
+/* ---------- Эффект */
+.slider {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 14px;
+  line-height: 20px;
+}
+.slider-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.slider input[type='range'] {
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--text);
+}
+.loupe {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+}
+.loupe-canvas {
+  width: 160px;
+  height: 160px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  image-rendering: auto;
+}

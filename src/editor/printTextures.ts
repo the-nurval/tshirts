@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { printablePieces, type Design, type PrintItem, type PrintPieceId } from './design'
 import { getImage } from './images'
+import { cachedEffect, renderWithEffect } from './effects'
 
 /** Плотность текстуры для 3D-превью (не для печати): пикселей на мм. */
 const PREVIEW_PX_PER_MM = 2
@@ -37,7 +38,15 @@ export function printTexture(material: string): THREE.CanvasTexture | null {
  * Рисует принты на холсте в масштабе ppm (пикселей на мм); (originX, originY) — точка детали в мм,
  * которая попадёт в левый верхний угол холста. Используется и для превью, и для экспорта.
  */
-export function drawPrints(ctx: CanvasRenderingContext2D, items: PrintItem[], ppm: number, originX = 0, originY = 0) {
+export function drawPrints(
+  ctx: CanvasRenderingContext2D,
+  items: PrintItem[],
+  ppm: number,
+  originX = 0,
+  originY = 0,
+  /** для файла печати эффект считается заново и не кэшируется (он большой) */
+  forExport = false,
+) {
   ctx.save()
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
@@ -48,7 +57,13 @@ export function drawPrints(ctx: CanvasRenderingContext2D, items: PrintItem[], pp
     ctx.setTransform(ppm, 0, 0, ppm, -originX * ppm, -originY * ppm)
     ctx.translate(it.cx, it.cy)
     ctx.rotate((it.angle * Math.PI) / 180)
-    ctx.drawImage(img.element, -it.widthMm / 2, -it.heightMm / 2, it.widthMm, it.heightMm)
+    const src = !it.effect
+      ? img.element
+      : forExport
+        ? renderWithEffect(img, it.widthMm, it.heightMm, it.effect, ppm)
+        : cachedEffect(img, it.widthMm, it.heightMm, it.effect, ppm)
+    ctx.drawImage(src, -it.widthMm / 2, -it.heightMm / 2, it.widthMm, it.heightMm)
+    if (forExport && src instanceof HTMLCanvasElement) src.width = src.height = 0
   }
   ctx.restore()
 }

@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { fmt, useT } from '../i18n'
 import { pieceById, printOffsets, type PrintItem, type PrintPieceId } from '../editor/design'
 import { usePieceName } from './PieceTabs'
 import { zoneStatus, zonesForPiece } from '../editor/zones'
+import { EffectControls } from './EffectControls'
+import type { PrintEffect } from '../editor/effects'
 
 interface Props {
   piece: PrintPieceId
@@ -10,9 +12,11 @@ interface Props {
   onUpload: (file: File) => Promise<void>
   onDelete: () => void
   onZone: (zoneId: string) => void
+  onEffect: (effect: PrintEffect | null) => void
+  fabricColor: string
 }
 
-export function PrintPanel({ piece, selected, onUpload, onDelete, onZone }: Props) {
+export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, fabricColor }: Props) {
   const t = useT()
   const pieceName = usePieceName()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -48,12 +52,15 @@ export function PrintPanel({ piece, selected, onUpload, onDelete, onZone }: Prop
         <span className="field-hint">{fmt(t.uploadHint, { piece: pieceName(piece) })}</span>
         {error && <span className="field-error">{error}</span>}
       </div>
-      {selected ? <PrintInfo piece={piece} item={selected} onDelete={onDelete} onZone={onZone} /> : <p className="muted">{t.noSelection}</p>}
+      {selected ? <PrintInfo piece={piece} item={selected} onDelete={onDelete} onZone={onZone}>
+          <EffectControls item={selected} fabricColor={fabricColor} onChange={onEffect} />
+        </PrintInfo> : <p className="muted">{t.noSelection}</p>}
     </section>
   )
 }
 
-function PrintInfo({ piece, item, onDelete, onZone }: {
+function PrintInfo({ piece, item, onDelete, onZone, children }: {
+  children?: ReactNode
   piece: PrintPieceId
   item: PrintItem
   onDelete: () => void
@@ -109,6 +116,7 @@ function PrintInfo({ piece, item, onDelete, onZone }: {
           </span>
         )}
       </div>
+      {children}
       <button type="button" className="button" onClick={onDelete}>
         {t.deletePrint}
       </button>

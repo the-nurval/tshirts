@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Canvas, Circle, FabricImage, Line, Polygon, type FabricObject, type TPointerEventInfo } from 'fabric'
 import { pieceById, pieceReference, rotatedHalfSize, type DesignAction, type PrintItem, type PrintPieceId } from '../editor/design'
 import { getImage } from '../editor/images'
+import { cachedEffect } from '../editor/effects'
 import { isPrintOk, pickZone, zoneById, zoneOverflowMm, zoneRect, zonesForPiece, type PrintZone } from '../editor/zones'
 
 interface Props {
@@ -33,6 +34,8 @@ export function PatternEditor({ piece, items, fabricColor, selectedId, onSelect,
   const hostRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<Canvas | null>(null)
   const outlineRef = useRef<Polygon | null>(null)
+  /** Идёт масштабирование мышью/пальцем — картинку с эффектом пересчитаем, когда отпустят. */
+  const scalingRef = useRef(false)
   const cb = useRef({ onSelect, dispatch, piece, items, selectedId, zoneLabel })
   cb.current = { onSelect, dispatch, piece, items, selectedId, zoneLabel }
 
@@ -107,9 +110,15 @@ export function PatternEditor({ piece, items, fabricColor, selectedId, onSelect,
       snap(e.target as Tagged)
       report(e.target as Tagged)
     })
-    canvas.on('object:scaling', onTransform)
+    canvas.on('object:scaling', (e) => {
+      scalingRef.current = true
+      onTransform(e)
+    })
     canvas.on('object:rotating', onTransform)
-    canvas.on('object:modified', onTransform)
+    canvas.on('object:modified', (e) => {
+      scalingRef.current = false
+      onTransform(e)
+    })
 
     // Зоны печати рисуем поверх выкройки и принтов: рамка, подпись, красная — если принт вылез.
     canvas.on('after:render', ({ ctx }) => {
@@ -241,6 +250,17 @@ export function PatternEditor({ piece, items, fabricColor, selectedId, onSelect,
         ;(obj as unknown as Tagged).printId = it.id
         canvas.add(obj)
         existing.set(it.id, obj)
+      }
+      // Принт с эффектом показываем уже растрированным (в масштабе экрана точки сольются в «мягкий» тон, в лупе видно детально)
+      const wantEl: HTMLImageElement | HTMLCanvasElement = it.effect
+        ? (scalingRef.current && obj.getElement() !== img.element
+            ? (obj.getElement() as HTMLCanvasElement)
+            : cachedEffect(img, it.widthMm, it.heightMm, it.effect, Math.min(4, 1536 / Math.max(it.widthMm, it.heightMm))))
+        : img.element
+      if (obj.getElement() !== wantEl) {
+        obj.setElement(wantEl)
+        obj.set({ scaleX: it.widthMm / obj.width, scaleY: it.heightMm / obj.height })
+        obj.setCoords()
       }
       // Во время перетаскивания состояние и так взято из этого объекта — значения совпадут, и мы его не трогаем.
       const same =

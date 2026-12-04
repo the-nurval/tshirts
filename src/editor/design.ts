@@ -1,4 +1,5 @@
 import { garment, type GarmentPiece, type PieceId } from '../config/garment'
+import type { PrintEffect } from './effects'
 
 /** Принт на детали. Все размеры — в мм в системе координат детали (от левого верхнего угла габарита, y вниз). */
 export interface PrintItem {
@@ -14,6 +15,8 @@ export interface PrintItem {
   angle: number
   /** Зона печати, к которой привязан принт (null — вне зон). */
   zoneId: string | null
+  /** Растр или потёртость (null — сплошная заливка). */
+  effect: PrintEffect | null
 }
 
 export type PrintPieceId = Exclude<PieceId, 'neck'>
