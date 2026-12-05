@@ -3,7 +3,7 @@ import { fmt, useT } from '../i18n'
 import { pieceById, pieceReference, printablePieces, printOffsets, type Design, type PrintPieceId } from '../editor/design'
 import { makeZip } from '../editor/zip'
 import { printQuality } from '../editor/quality'
-import { activeGarment, garmentSlug } from '../config/garment'
+import { fileTag, getOrderName, setOrderName } from '../editor/order'
 import { isPrintOk } from '../editor/zones'
 import { ExportTooLargeError, PX_PER_MM, downloadBlob, mmToExportPx, printBounds, renderPiecePng } from '../editor/exportPrints'
 import { mockupFileName } from '../editor/mockup'
@@ -17,6 +17,7 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
   const pieceName = usePieceName()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [order, setOrder] = useState(getOrderName())
 
   const pieces = printablePieces().filter((p) => design[p.id].length > 0)
   const hasProblems = pieces.some((p) => design[p.id].some((it) => !isPrintOk(it)))
@@ -66,6 +67,7 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
     const mm = (v: number) => `${Math.round(v)} ${t.mm}`
     const side = (v: number) => (Math.round(v) === 0 ? t.sheetCentred : fmt(t.sheetFromCentre, { mm: Math.abs(Math.round(v)), side: v < 0 ? t.toLeft : t.toRight }))
     const lines = [
+      ...(getOrderName() ? [fmt(t.orderLine, { name: getOrderName() })] : []),
       fmt(t.placeTitle, { garment: `${g.kind === 'men' ? t.kindMen : t.kindWomen} ${g.size} · ${g.fit === 'fitted' ? t.fitFitted : t.fitOversize}` }),
       fmt(t.sheetFabric, { hex: fabricColor.toUpperCase() }),
       new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }),
@@ -121,8 +123,7 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
         files.push({ name: file.name, data: file.blob })
         rendered.push({ piece: p.id, ...file })
       }
-      const slug = garmentSlug(activeGarment())
-      files.push({ name: `placement_${slug}.txt`, data: placementText(rendered) })
+      files.push({ name: `placement_${fileTag()}.txt`, data: placementText(rendered) })
       const sheet = await renderMockupSheet(design, fabricColor, sheetText())
       if (sheet) files.push({ name: mockupFileName(), data: sheet })
       const zip = await makeZip(files)
@@ -144,6 +145,7 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
         back: t.pieceBack,
       },
       garment: t.garmentSection,
+      orderLine: getOrderName() ? fmt(t.orderLine, { name: getOrderName() }) : '',
       prints: t.sheetPrints,
       files: t.exportPrintFiles,
       garmentLine: `${g.kind === 'men' ? t.kindMen : t.kindWomen} ${g.size} · ${g.fit === 'fitted' ? t.fitFitted : t.fitOversize}`,
@@ -170,6 +172,23 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
   return (
     <section className="card">
       <h2 className="card-title">{t.exportSection}</h2>
+      <label className="field" htmlFor="order-name">
+        <span className="field-label">{t.orderLabel}</span>
+        <input
+          id="order-name"
+          className="text-input"
+          type="text"
+          autoComplete="off"
+          placeholder={t.orderPlaceholder}
+          value={order}
+          maxLength={60}
+          onChange={(e) => {
+            setOrder(e.target.value)
+            setOrderName(e.target.value)
+          }}
+        />
+        <span className="field-hint">{t.orderHint}</span>
+      </label>
       <div className="field">
         <span className="field-label">{t.exportPrintFiles}</span>
         {pieces.length === 0 ? (

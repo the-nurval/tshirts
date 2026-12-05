@@ -244,6 +244,13 @@ h2 {
   pointer-events: none;
 }
 
+.viewer-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
 .viewer-loading {
   padding: var(--space-2) var(--space-4);
   border-radius: 999px;
@@ -688,4 +695,11 @@ h2 {
 }
 .quality-dot.is-poor {
   background: var(--danger);
+}
+
+/* ---------- Переключатель зон на 3D */
+.viewer-zones {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
 }

@@ -26,6 +26,8 @@ export type SheetViewId = 'front' | 'quarterFront' | 'sideLeft' | 'sideRight' | 
 export interface SheetText {
   views: Record<SheetViewId, string>
   garment: string
+  /** «Заказ А-123 Иванов» или пусто */
+  orderLine: string
   prints: string
   files: string
   /** «Женская M · приталенная» */
@@ -108,7 +110,7 @@ function infoBlocks(design: Design, fabricColor: string, text: SheetText): InfoB
   const prints: string[] = []
   for (const p of PRINT_PIECE_IDS) design[p].forEach((_, i) => prints.push(text.printLine(p, i)))
   return [
-    { title: text.garment, lines: [text.garmentLine, text.fabricLine], swatch: fabricColor },
+    { title: text.garment, lines: [...(text.orderLine ? [text.orderLine] : []), text.garmentLine, text.fabricLine], swatch: fabricColor },
     { title: text.prints, lines: prints.length ? prints : [text.noPrints] },
     { title: text.files, lines: [text.filesLine, text.dateLine] },
   ]

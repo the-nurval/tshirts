@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { PRINT_PIECE_IDS, pieceById, type Design, type PrintItem, type PrintPieceId } from './design'
 import { getImage } from './images'
 import { cachedEffect, renderWithEffect } from './effects'
+import { zoneOverflowMm, zoneRect, zonesForPiece } from './zones'
 
 /** Плотность текстуры для 3D-превью (не для печати): пикселей на мм. */
 const PREVIEW_PX_PER_MM = 2
@@ -88,6 +89,54 @@ export function drawPrints(
 const pending = new Set<PrintPieceId>()
 let latest: Design | null = null
 let frame = 0
+/** Показывать зоны печати на 3D (пунктир прямо на ткани). */
+let zonesOn = false
+
+/** Пунктирные рамки зон поверх принтов; зона красная, если какой-то её принт вылез. */
+function drawZones(ctx: CanvasRenderingContext2D, piece: PrintPieceId, items: PrintItem[], ppm: number) {
+  ctx.save()
+  ctx.setTransform(ppm, 0, 0, ppm, 0, 0)
+  ctx.setLineDash([5, 4])
+  for (const z of zonesForPiece(piece)) {
+    const r = zoneRect(z)
+    const bad = items.some((it) => it.zoneId === z.id && zoneOverflowMm(it, z) > 0)
+    if (bad) {
+      ctx.fillStyle = 'rgb(192 57 43 / 0.10)'
+      ctx.fillRect(r.x, r.y, r.w, r.h)
+    }
+    // Светлая подложка под пунктиром — рамку видно и на белой, и на тёмной ткани
+    ctx.lineWidth = 2.6
+    ctx.strokeStyle = 'rgb(255 255 255 / 0.75)'
+    ctx.strokeRect(r.x, r.y, r.w, r.h)
+    ctx.lineWidth = 1.3
+    ctx.strokeStyle = bad ? 'rgb(192 57 43)' : 'rgb(47 111 237)'
+    ctx.strokeRect(r.x, r.y, r.w, r.h)
+  }
+  ctx.restore()
+}
+
+function redraw(id: PrintPieceId, design: Design, withZones: boolean) {
+  const pt = pieces.get(id)!
+  drawPrints(pt.ctx, design[id], pt.pxPerMm)
+  if (withZones) drawZones(pt.ctx, id, design[id], pt.pxPerMm)
+  pt.texture.needsUpdate = true
+}
+
+export function zonesOnTextures() {
+  return zonesOn
+}
+
+/** Включить/выключить зоны на 3D — перерисовываем все детали. */
+export function setZonesOnTextures(on: boolean) {
+  zonesOn = on
+  if (latest) updatePrintTextures(latest, null)
+}
+
+/** Сразу (без ожидания кадра) перерисовать все детали — с зонами или без (для снимков мокапа). */
+export function redrawTexturesNow(withZones: boolean) {
+  if (!latest) return
+  for (const id of PRINT_PIECE_IDS) redraw(id, latest, withZones)
+}
 
 /** Перерисовать текстуры изменившихся деталей (не чаще одного раза за кадр). */
 export function updatePrintTextures(design: Design, prev: Design | null) {
@@ -98,11 +147,7 @@ export function updatePrintTextures(design: Design, prev: Design | null) {
   if (frame || pending.size === 0) return
   frame = requestAnimationFrame(() => {
     frame = 0
-    for (const id of pending) {
-      const pt = pieces.get(id)!
-      drawPrints(pt.ctx, latest![id], pt.pxPerMm)
-      pt.texture.needsUpdate = true
-    }
+    for (const id of pending) redraw(id, latest!, zonesOn)
     pending.clear()
   })
 }

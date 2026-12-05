@@ -123,9 +123,13 @@ function PrintInfo({ piece, item, onDelete, onZone, onPatch, children }: {
           onStep={(v) => setCentre(v, key('x'))}
         />
         <NumField id="print-angle" label={t.rotation} unit="°" value={item.angle} step={1} bigStep={15} onCommit={(v) => setAngle(v)} onStep={(v) => setAngle(v, key('angle'))} />
+        <span />
+        <button type="button" className="button" disabled={Math.abs(off.fromCentreMm) < 0.05} onClick={() => setCentre(0)}>
+          {t.centreButton}
+        </button>
       </div>
       <span className="field-hint">{t.centreSignHint}</span>
-      {quality && <QualityRow q={quality} />}
+      {quality && <QualityRow q={quality} onFit={(w, h) => resize(w, h)} />}
       <div className="field">
         <span className="field-label">{t.zoneSection}</span>
         <div className="chips">
@@ -172,7 +176,7 @@ function LockIcon({ locked }: { locked: boolean }) {
   )
 }
 
-function QualityRow({ q }: { q: PrintQuality }) {
+function QualityRow({ q, onFit }: { q: PrintQuality; onFit: (w: number, h: number) => void }) {
   const t = useT()
   if (q.kind === 'vector') {
     return (
@@ -194,6 +198,19 @@ function QualityRow({ q }: { q: PrintQuality }) {
       <span className={q.level === 'poor' ? 'field-error' : 'field-hint'}>
         {fmt(t.qualityMax, { w: formatNum(Math.floor(q.maxGoodWidthMm)), h: formatNum(Math.floor(q.maxGoodHeightMm)) })}
       </span>
+      {q.level !== 'good' && (
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            // Целые мм вниз — чтобы точно остаться в «хорошо»; пропорции сохраняем
+            const k = Math.floor(q.maxGoodWidthMm) / q.maxGoodWidthMm
+            onFit(q.maxGoodWidthMm * k, q.maxGoodHeightMm * k)
+          }}
+        >
+          {fmt(t.qualityFit, { w: Math.floor(q.maxGoodWidthMm), h: Math.floor(q.maxGoodHeightMm) })}
+        </button>
+      )}
     </div>
   )
 }

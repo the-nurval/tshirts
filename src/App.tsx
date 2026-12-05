@@ -30,6 +30,7 @@ import {
   type PrintPieceId,
 } from './editor/design'
 import { historyReducer, initHistory } from './editor/history'
+import { loadPrefs, savePrefs } from './editor/prefs'
 import { loadPrintImage } from './editor/images'
 import type { PrintEffect } from './editor/effects'
 import { defaultZone, isPrintOk, pickZone, placeInZone, zoneById } from './editor/zones'
@@ -42,9 +43,11 @@ const COPY_OFFSET_MM = 10
 const NUDGE_MM = 1
 const NUDGE_BIG_MM = 10
 
+const savedPrefs = loadPrefs()
+
 export function App() {
   const t = useT()
-  const [fabricColor, setFabricColor] = useState('#ffffff')
+  const [fabricColor, setFabricColor] = useState(savedPrefs.fabricColor ?? '#ffffff')
   const [history, historyDispatch] = useReducer(historyReducer, emptyDesign, initHistory)
   const design = history.present
   const [piece, setPiece] = useState<PrintPieceId>('front')
@@ -96,6 +99,17 @@ export function App() {
       setGarmentLoading(false)
     }
   }
+
+  // Запоминаем футболку и цвет ткани; при заходе открываем ту же футболку
+  useEffect(() => savePrefs({ garmentId, fabricColor }), [garmentId, fabricColor])
+  useEffect(() => {
+    const id = savedPrefs.garmentId
+    if (id && id !== DEFAULT_GARMENT_ID) {
+      const g = garmentEntry(id)
+      void changeGarment(g.kind, g.size)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- только при первом запуске
+  }, [])
 
   const scalePrints = () => {
     if (!scaleFrom) return

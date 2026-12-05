@@ -1,10 +1,9 @@
-import { Suspense, useEffect, useMemo } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import {
   Bounds,
   ContactShadows,
   Environment,
-  Html,
   Lightformer,
   OrbitControls,
   useGLTF,
@@ -13,7 +12,7 @@ import * as THREE from 'three'
 import { DEFAULT_GARMENT_ID, modelUrl } from '../config/garment'
 import { useT } from '../i18n'
 import { ClothSway, injectSway } from './clothSway'
-import { printTexture } from '../editor/printTextures'
+import { printTexture, redrawTexturesNow, setZonesOnTextures, zonesOnTextures } from '../editor/printTextures'
 import { mockup } from '../editor/mockup'
 import type { Design } from '../editor/design'
 import { PrintDrag3D, type PrintDragHandlers } from './PrintDrag3D'
@@ -147,6 +146,9 @@ function MockupCapture() {
       const keyPos = key.position.clone()
       const envRot = scene.environmentRotation.clone()
       const out: HTMLCanvasElement[] = []
+      // В мокапе зон быть не должно
+      const zones = zonesOnTextures()
+      if (zones) redrawTexturesNow(false)
       gl.setPixelRatio(1)
       gl.setSize(w, h, false)
       try {
@@ -169,6 +171,7 @@ function MockupCapture() {
         key.position.copy(keyPos)
         key.updateMatrixWorld()
         scene.environmentRotation.copy(envRot)
+        if (zones) redrawTexturesNow(true)
         gl.setPixelRatio(prevRatio)
         gl.setSize(size.width, size.height, false)
         gl.render(scene, camera)
@@ -182,13 +185,16 @@ function MockupCapture() {
   return null
 }
 
-function Loader() {
-  const t = useT()
-  return (
-    <Html center>
-      <div className="viewer-loading">{t.loadingModel}</div>
-    </Html>
-  )
+/**
+ * Пока модель грузится, Suspense показывает этот «флажок» — он сообщает наверх, и надпись рисуется
+ * обычной разметкой поверх 3D (не внутри сцены: так не бывает гонки при быстрой смене модели).
+ */
+function LoadingFlag({ onChange }: { onChange: (loading: boolean) => void }) {
+  useEffect(() => {
+    onChange(true)
+    return () => onChange(false)
+  }, [onChange])
+  return null
 }
 
 export function Viewer3D({ color, garmentId, design, drag }: {
@@ -198,6 +204,13 @@ export function Viewer3D({ color, garmentId, design, drag }: {
   drag: PrintDragHandlers
 }) {
   const t = useT()
+  const [zones, setZones] = useState(false)
+  const [loading, setLoading] = useState(false)
+  useEffect(() => setZonesOnTextures(zones), [zones])
+  // Новые зоны при смене мужская/женская — перерисовать
+  useEffect(() => {
+    if (zones) setZonesOnTextures(true)
+  }, [garmentId, zones])
   return (
     <div className="viewer">
       <Canvas
@@ -232,7 +245,7 @@ export function Viewer3D({ color, garmentId, design, drag }: {
           <Lightformer form="rect" intensity={1.2} position={[0, 1, -3]} scale={[4, 3, 1]} />
         </Environment>
 
-        <Suspense fallback={<Loader />}>
+        <Suspense fallback={<LoadingFlag onChange={setLoading} />}>
           <Bounds fit observe margin={1.15}>
             <Tshirt color={color} url={modelUrl(garmentId)} />
           </Bounds>
@@ -253,6 +266,14 @@ export function Viewer3D({ color, garmentId, design, drag }: {
         <MockupCapture />
         <PrintDrag3D design={design} handlers={drag} />
       </Canvas>
+      {loading && (
+        <div className="viewer-overlay">
+          <div className="viewer-loading">{t.loadingModel}</div>
+        </div>
+      )}
+      <button type="button" className="chip viewer-zones" aria-pressed={zones} onClick={() => setZones((v) => !v)}>
+        {t.viewerZones}
+      </button>
       <div className="viewer-hint">{t.viewerHint}</div>
     </div>
   )
