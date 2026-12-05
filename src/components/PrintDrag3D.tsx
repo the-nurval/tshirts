@@ -10,6 +10,15 @@ export interface PrintDragHandlers {
   onMove: (piece: PrintPieceId, id: string, cx: number, cy: number) => void
   /** Отпустили — жест закончен */
   onEnd: () => void
+  /** Мышь над принтом (или тянет его): какой принт и где курсор; null — курсор ушёл с принта */
+  onHover?: (h: PrintHover | null) => void
+}
+
+export interface PrintHover {
+  piece: PrintPieceId
+  id: string
+  clientX: number
+  clientY: number
 }
 
 /** Точка детали в мм лежит внутри принта (с учётом поворота)? */
@@ -93,13 +102,20 @@ export function PrintDrag3D({ design, handlers }: { design: Design; handlers: Pr
       latest.current.handlers.onPick(hit.piece, hit.item.id)
     }
 
+    const hover = (h: PrintHover | null) => latest.current.handlers.onHover?.(h)
+
     const onMove = (e: PointerEvent) => {
       if (!drag) {
-        if (e.pointerType === 'mouse' && e.buttons === 0) el.style.cursor = printAt(e) ? 'grab' : ''
+        // Подсветка только мышью: у пальца нет наведения
+        if (e.pointerType !== 'mouse') return
+        const hit = e.buttons === 0 ? printAt(e) : null
+        if (e.buttons === 0) el.style.cursor = hit ? 'grab' : ''
+        hover(hit ? { piece: hit.piece, id: hit.item.id, clientX: e.clientX, clientY: e.clientY } : null)
         return
       }
       if (e.pointerId !== drag.pointerId) return
       e.stopImmediatePropagation()
+      if (e.pointerType === 'mouse') hover({ piece: drag.piece, id: drag.id, clientX: e.clientX, clientY: e.clientY })
       // Только по своей детали: за край (шов) принт не уходит, остаётся у края
       const at = probe(e, drag.piece)
       if (at) latest.current.handlers.onMove(drag.piece, drag.id, at.x - drag.grabX, at.y - drag.grabY)
@@ -110,8 +126,14 @@ export function PrintDrag3D({ design, handlers }: { design: Design; handlers: Pr
       e.stopImmediatePropagation()
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
       drag = null
-      el.style.cursor = e.pointerType === 'mouse' && printAt(e) ? 'grab' : ''
+      const hit = e.pointerType === 'mouse' ? printAt(e) : null
+      el.style.cursor = hit ? 'grab' : ''
+      hover(hit ? { piece: hit.piece, id: hit.item.id, clientX: e.clientX, clientY: e.clientY } : null)
       latest.current.handlers.onEnd()
+    }
+
+    const onLeave = () => {
+      if (!drag) hover(null)
     }
 
     // Фаза перехвата: срабатываем раньше OrbitControls, которые слушают тот же холст
@@ -119,7 +141,10 @@ export function PrintDrag3D({ design, handlers }: { design: Design; handlers: Pr
     el.addEventListener('pointermove', onMove, true)
     el.addEventListener('pointerup', onUp, true)
     el.addEventListener('pointercancel', onUp, true)
+    el.addEventListener('pointerleave', onLeave)
     return () => {
+      el.removeEventListener('pointerleave', onLeave)
+      hover(null)
       el.removeEventListener('pointerdown', onDown, true)
       el.removeEventListener('pointermove', onMove, true)
       el.removeEventListener('pointerup', onUp, true)

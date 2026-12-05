@@ -91,6 +91,8 @@ let latest: Design | null = null
 let frame = 0
 /** Показывать зоны печати на 3D (пунктир прямо на ткани). */
 let zonesOn = false
+/** Принт под курсором мыши на 3D — обводится рамкой. */
+let hover: { piece: PrintPieceId; id: string } | null = null
 
 /** Пунктирные рамки зон поверх принтов; зона красная, если какой-то её принт вылез. */
 function drawZones(ctx: CanvasRenderingContext2D, piece: PrintPieceId, items: PrintItem[], ppm: number) {
@@ -115,15 +117,40 @@ function drawZones(ctx: CanvasRenderingContext2D, piece: PrintPieceId, items: Pr
   ctx.restore()
 }
 
-function redraw(id: PrintPieceId, design: Design, withZones: boolean) {
+/** Сплошная рамка по краям принта (с поворотом) — подсветка при наведении. */
+function drawHover(ctx: CanvasRenderingContext2D, it: PrintItem, ppm: number) {
+  ctx.save()
+  ctx.setTransform(ppm, 0, 0, ppm, 0, 0)
+  ctx.translate(it.cx, it.cy)
+  ctx.rotate((it.angle * Math.PI) / 180)
+  const pad = 1.5
+  const [x, y, w, h] = [-it.widthMm / 2 - pad, -it.heightMm / 2 - pad, it.widthMm + pad * 2, it.heightMm + pad * 2]
+  ctx.lineWidth = 3.2
+  ctx.strokeStyle = 'rgb(255 255 255 / 0.85)'
+  ctx.strokeRect(x, y, w, h)
+  ctx.lineWidth = 1.6
+  ctx.strokeStyle = 'rgb(47 111 237)'
+  ctx.strokeRect(x, y, w, h)
+  ctx.restore()
+}
+
+function redraw(id: PrintPieceId, design: Design, overlays: boolean) {
   const pt = pieces.get(id)!
   drawPrints(pt.ctx, design[id], pt.pxPerMm)
-  if (withZones) drawZones(pt.ctx, id, design[id], pt.pxPerMm)
+  if (overlays && zonesOn) drawZones(pt.ctx, id, design[id], pt.pxPerMm)
+  const h = overlays && hover?.piece === id ? design[id].find((it) => it.id === hover!.id) : undefined
+  if (h) drawHover(pt.ctx, h, pt.pxPerMm)
   pt.texture.needsUpdate = true
 }
 
-export function zonesOnTextures() {
-  return zonesOn
+/** Подсветить принт под курсором (null — убрать подсветку). */
+export function setHoverOnTextures(h: { piece: PrintPieceId; id: string } | null) {
+  if (hover?.piece === h?.piece && hover?.id === h?.id) return
+  const prev = hover
+  hover = h
+  if (!latest) return
+  for (const id of new Set([prev?.piece, h?.piece])) if (id) pending.add(id)
+  updatePrintTextures(latest, latest)
 }
 
 /** Включить/выключить зоны на 3D — перерисовываем все детали. */
@@ -132,10 +159,10 @@ export function setZonesOnTextures(on: boolean) {
   if (latest) updatePrintTextures(latest, null)
 }
 
-/** Сразу (без ожидания кадра) перерисовать все детали — с зонами или без (для снимков мокапа). */
-export function redrawTexturesNow(withZones: boolean) {
+/** Сразу (без ожидания кадра) перерисовать все детали — с зонами и подсветкой или без них (для снимков мокапа). */
+export function redrawTexturesNow(overlays: boolean) {
   if (!latest) return
-  for (const id of PRINT_PIECE_IDS) redraw(id, latest, withZones)
+  for (const id of PRINT_PIECE_IDS) redraw(id, latest, overlays)
 }
 
 /** Перерисовать текстуры изменившихся деталей (не чаще одного раза за кадр). */
@@ -147,7 +174,7 @@ export function updatePrintTextures(design: Design, prev: Design | null) {
   if (frame || pending.size === 0) return
   frame = requestAnimationFrame(() => {
     frame = 0
-    for (const id of pending) redraw(id, latest!, zonesOn)
+    for (const id of pending) redraw(id, latest!, true)
     pending.clear()
   })
 }

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import {
   Bounds,
@@ -12,10 +12,11 @@ import * as THREE from 'three'
 import { DEFAULT_GARMENT_ID, modelUrl } from '../config/garment'
 import { useT } from '../i18n'
 import { ClothSway, injectSway } from './clothSway'
-import { printTexture, redrawTexturesNow, setZonesOnTextures, zonesOnTextures } from '../editor/printTextures'
+import { printTexture, redrawTexturesNow, setHoverOnTextures, setZonesOnTextures } from '../editor/printTextures'
 import { mockup } from '../editor/mockup'
 import type { Design } from '../editor/design'
-import { PrintDrag3D, type PrintDragHandlers } from './PrintDrag3D'
+import { PrintDrag3D, type PrintDragHandlers, type PrintHover } from './PrintDrag3D'
+import { usePieceName } from './PieceTabs'
 
 // Модель: Y вверх, перед смотрит на +Z, линия плеча около y=0, низ около y=-0.67 м.
 /** Низ любой футболки ставим на одну высоту над «полом» — разные размеры стоят одинаково. */
@@ -146,9 +147,8 @@ function MockupCapture() {
       const keyPos = key.position.clone()
       const envRot = scene.environmentRotation.clone()
       const out: HTMLCanvasElement[] = []
-      // В мокапе зон быть не должно
-      const zones = zonesOnTextures()
-      if (zones) redrawTexturesNow(false)
+      // В мокапе зон и подсветки принта быть не должно
+      redrawTexturesNow(false)
       gl.setPixelRatio(1)
       gl.setSize(w, h, false)
       try {
@@ -171,7 +171,7 @@ function MockupCapture() {
         key.position.copy(keyPos)
         key.updateMatrixWorld()
         scene.environmentRotation.copy(envRot)
-        if (zones) redrawTexturesNow(true)
+        redrawTexturesNow(true)
         gl.setPixelRatio(prevRatio)
         gl.setSize(size.width, size.height, false)
         gl.render(scene, camera)
@@ -209,6 +209,23 @@ export function Viewer3D({ color, garmentId, design, drag }: {
   // Пока принт тянут по модели, зоны видны всегда — после отпускания возвращается выбор кнопки
   const [dragging, setDragging] = useState(false)
   const showZones = zones || dragging
+  const pieceName = usePieceName()
+  const viewerRef = useRef<HTMLDivElement>(null)
+  // Принт под курсором: рамка на ткани (printTextures) и подпись с размером рядом с курсором
+  const [hover, setHover] = useState<PrintHover | null>(null)
+  useEffect(() => setHoverOnTextures(hover && { piece: hover.piece, id: hover.id }), [hover?.piece, hover?.id])
+  const hoverItem = hover ? design[hover.piece].find((it) => it.id === hover.id) : undefined
+  const hoverLabel = (() => {
+    const box = viewerRef.current?.getBoundingClientRect()
+    if (!hover || !hoverItem || !box) return null
+    const x = Math.min(hover.clientX - box.left + 16, box.width - 200)
+    const y = hover.clientY - box.top + 20
+    return (
+      <div className="viewer-print-label" style={{ left: Math.max(4, x), top: y }}>
+        {pieceName(hover.piece)} · {Math.round(hoverItem.widthMm)} × {Math.round(hoverItem.heightMm)} {t.mm}
+      </div>
+    )
+  })()
   useEffect(() => setZonesOnTextures(showZones), [showZones])
   // Новые зоны при смене мужская/женская — перерисовать
   useEffect(() => {
@@ -225,11 +242,12 @@ export function Viewer3D({ color, garmentId, design, drag }: {
         setDragging(false)
         drag.onEnd()
       },
+      onHover: setHover,
     }),
     [drag],
   )
   return (
-    <div className="viewer">
+    <div className="viewer" ref={viewerRef}>
       <Canvas
         shadows={{ type: THREE.PCFShadowMap }}
         dpr={[1, 2]}
@@ -291,6 +309,7 @@ export function Viewer3D({ color, garmentId, design, drag }: {
       <button type="button" className="chip viewer-zones" aria-pressed={zones} onClick={() => setZones((v) => !v)}>
         {t.viewerZones}
       </button>
+      {hoverLabel}
       <div className="viewer-hint">{t.viewerHint}</div>
     </div>
   )
