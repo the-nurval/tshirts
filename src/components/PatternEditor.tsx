@@ -7,6 +7,8 @@ import { isPrintOk, pickZone, zoneById, zoneOverflowMm, zoneRect, zonesForPiece,
 
 interface Props {
   piece: PrintPieceId
+  /** Текущая футболка: при смене перерисовываем контур детали */
+  garmentId: string
   items: PrintItem[]
   fabricColor: string
   selectedId: string | null
@@ -30,7 +32,7 @@ const SNAP_PX = 10
  * задаёт viewportTransform, поэтому координаты объектов — это сразу мм детали.
  * Источник правды — состояние React (design); Fabric только показывает и сообщает об изменениях.
  */
-export function PatternEditor({ piece, items, fabricColor, selectedId, onSelect, dispatch, zoneLabel }: Props) {
+export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId, onSelect, dispatch, zoneLabel }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<Canvas | null>(null)
   const outlineRef = useRef<Polygon | null>(null)
@@ -211,12 +213,12 @@ export function PatternEditor({ piece, items, fabricColor, selectedId, onSelect,
     outlineRef.current = outline
     ;(canvas as Canvas & { fitToHost?: () => void }).fitToHost?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- цвет обновляется отдельным эффектом
-  }, [piece])
+  }, [piece, garmentId])
 
   useEffect(() => {
     outlineRef.current?.set({ fill: fabricColor })
     canvasRef.current?.requestRenderAll()
-  }, [fabricColor, piece])
+  }, [fabricColor, piece, garmentId])
 
   // Принты: добавляем/удаляем объекты по списку id; положение берём из состояния,
   // только если объект сейчас не перетаскивают (чтобы не мешать Fabric).
@@ -277,7 +279,7 @@ export function PatternEditor({ piece, items, fabricColor, selectedId, onSelect,
       obj.set({ borderColor: color, cornerStrokeColor: color })
     }
     canvas.requestRenderAll()
-  }, [items, piece])
+  }, [items, piece, garmentId])
 
   // Выделение из состояния (например, сброс после удаления)
   useEffect(() => {

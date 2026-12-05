@@ -5,6 +5,18 @@ import { PatternEditor } from './components/PatternEditor'
 import { PieceTabs } from './components/PieceTabs'
 import { PrintPanel } from './components/PrintPanel'
 import { ExportPanel } from './components/ExportPanel'
+import { GarmentPicker } from './components/GarmentPicker'
+import {
+  DEFAULT_GARMENT_ID,
+  activeGarment,
+  garmentEntry,
+  garmentId as makeGarmentId,
+  loadGarment,
+  setActiveGarment,
+  type GarmentKind,
+  type GarmentSize,
+} from './config/garment'
+import { moveDesignToGarment, scaleDesign } from './editor/garmentSwitch'
 import {
   designReducer,
   emptyDesign,
@@ -19,7 +31,7 @@ import { loadPrintImage } from './editor/images'
 import type { PrintEffect } from './editor/effects'
 import { defaultZone, isPrintOk, placeInZone, zoneById } from './editor/zones'
 import { fmt, useT } from './i18n'
-import { updatePrintTextures } from './editor/printTextures'
+import { fitTexturesToGarment, updatePrintTextures } from './editor/printTextures'
 
 
 export function App() {
@@ -28,12 +40,50 @@ export function App() {
   const [design, dispatch] = useReducer(designReducer, emptyDesign)
   const [piece, setPiece] = useState<PrintPieceId>('front')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [garmentId, setGarmentId] = useState(DEFAULT_GARMENT_ID)
+  const [garmentLoading, setGarmentLoading] = useState(false)
+  /** С какой футболки перенесены принты — пока показываем кнопку «Масштабировать принт» */
+  const [scaleFrom, setScaleFrom] = useState<string | null>(null)
 
   const prevDesign = useRef<Design | null>(null)
   useEffect(() => {
     updatePrintTextures(design, prevDesign.current)
     prevDesign.current = design
   }, [design])
+
+  const hasPrints = Object.values(design).some((list) => list.length > 0)
+
+  const changeGarment = async (kind: GarmentKind, size: GarmentSize) => {
+    const id = makeGarmentId(kind, size)
+    if (id === garmentId) return
+    setGarmentLoading(true)
+    try {
+      const from = activeGarment()
+      const to = await loadGarment(id)
+      const next = moveDesignToGarment(design, from, to)
+      setActiveGarment(to)
+      fitTexturesToGarment()
+      // Холсты текстур пересозданы — рисуем всё заново, а не только изменения.
+      prevDesign.current = null
+      dispatch({ type: 'replace', design: next })
+      setGarmentId(id)
+      const origin = scaleFrom ?? garmentId
+      setScaleFrom(hasPrints && origin !== id ? origin : null)
+    } finally {
+      setGarmentLoading(false)
+    }
+  }
+
+  const scalePrints = () => {
+    if (!scaleFrom) return
+    const a = garmentEntry(scaleFrom)
+    const b = garmentEntry(garmentId)
+    dispatch({
+      type: 'replace',
+      design: scaleDesign(design, activeGarment(), b.chestHalf / a.chestHalf, b.sleeveBicepHalf / a.sleeveBicepHalf),
+    })
+    setScaleFrom(null)
+  }
 
   const selected = design[piece].find((it) => it.id === selectedId) ?? null
 
@@ -101,6 +151,14 @@ export function App() {
     <div className="app">
       <aside className="panel">
         <h1 className="app-title">{t.appTitle}</h1>
+        <GarmentPicker
+          currentId={garmentId}
+          loading={garmentLoading}
+          scaleFrom={hasPrints ? scaleFrom : null}
+          onChange={changeGarment}
+          onScale={scalePrints}
+          onDismissScale={() => setScaleFrom(null)}
+        />
         <PrintPanel piece={piece} selected={selected} onUpload={upload} onDelete={deleteSelected} onZone={moveToZone} onEffect={setEffect} fabricColor={fabricColor} />
         <section className="card">
           <h2 className="card-title">{t.fabricSection}</h2>
@@ -112,6 +170,7 @@ export function App() {
         <PieceTabs value={piece} onChange={changePiece} counts={counts} problems={problems} />
         <PatternEditor
           piece={piece}
+          garmentId={garmentId}
           items={design[piece]}
           fabricColor={fabricColor}
           selectedId={selectedId}
@@ -122,7 +181,7 @@ export function App() {
         <div className="editor-hint">{t.editorHint}</div>
       </section>
       <main className="stage">
-        <Viewer3D color={fabricColor} />
+        <Viewer3D color={fabricColor} garmentId={garmentId} />
       </main>
     </div>
   )

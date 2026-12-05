@@ -1,4 +1,4 @@
-import { garment, type GarmentPiece, type PieceId } from '../config/garment'
+import { activeGarment, type GarmentPiece, type PieceId } from '../config/garment'
 import type { PrintEffect } from './effects'
 
 /** Принт на детали. Все размеры — в мм в системе координат детали (от левого верхнего угла габарита, y вниз). */
@@ -22,10 +22,15 @@ export interface PrintItem {
 export type PrintPieceId = Exclude<PieceId, 'neck'>
 export type Design = Record<PrintPieceId, PrintItem[]>
 
-export const printablePieces = garment.pieces.filter((p) => p.printable) as (GarmentPiece & { id: PrintPieceId })[]
+export const PRINT_PIECE_IDS: PrintPieceId[] = ['front', 'back', 'sleeve_left', 'sleeve_right']
+
+/** Детали для печати текущей футболки. */
+export function printablePieces() {
+  return activeGarment().pieces.filter((p) => p.printable) as (GarmentPiece & { id: PrintPieceId })[]
+}
 
 export function pieceById(id: PrintPieceId) {
-  return printablePieces.find((p) => p.id === id)!
+  return printablePieces().find((p) => p.id === id)!
 }
 
 export const emptyDesign: Design = { front: [], back: [], sleeve_left: [], sleeve_right: [] }
@@ -34,8 +39,10 @@ export type DesignAction =
   | { type: 'add'; piece: PrintPieceId; item: PrintItem }
   | { type: 'update'; piece: PrintPieceId; id: string; patch: Partial<PrintItem> }
   | { type: 'remove'; piece: PrintPieceId; id: string }
+  | { type: 'replace'; design: Design }
 
 export function designReducer(state: Design, action: DesignAction): Design {
+  if (action.type === 'replace') return action.design
   const list = state[action.piece]
   switch (action.type) {
     case 'add':

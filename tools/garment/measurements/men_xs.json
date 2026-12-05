@@ -1,0 +1,18 @@
+{
+  "kind": "men",
+  "size": "XS",
+  "fit": "oversize",
+  "comment": "Типовые мерки готового изделия (без припусков), мм. Источник выкройки и 3D-модели. chestHalf — ширина изделия по груди (от подмышки до подмышки).",
+  "bodyLength": 690,
+  "chestHalf": 540,
+  "neckWidth": 190,
+  "neckDropFront": 85,
+  "neckDropBack": 20,
+  "shoulderWidth": 500,
+  "shoulderSlope": 40,
+  "armholeDepth": 285,
+  "sleeveLength": 220,
+  "sleeveBicepHalf": 225,
+  "sleeveOpeningHalf": 198,
+  "neckRibHeight": 20
+}

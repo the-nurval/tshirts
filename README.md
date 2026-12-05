@@ -28,8 +28,11 @@ npm run dev
 - `src/` — приложение (React + Three.js), тексты интерфейса в `src/i18n/`
 - `src/editor/` — состояние принтов (мм), загрузка PNG/SVG, текстуры деталей для 3D
 - `tools/garment/` — генерация выкройки и 3D-модели (Python + Blender), см. [docs/stage0](docs/stage0/README.md)
-- `src/config/garment.m.json` — детали выкройки размера M (мм), генерируется
-- `public/models/tshirt_m.glb` — 3D-модель футболки, генерируется
+- `tools/garment/measurements/{men,women}_{xs,s,m,l,xl}.json` — размерная сетка (мм): мужская оверсайз, женская приталенная
+- `src/config/garments/*.json` — детали выкройки каждого размера (мм) и список `index.json`, генерируются
+- `public/models/tshirt_{men,women}_{xs..xl}.glb` — 3D-модели, генерируются (грузятся по требованию)
+
+Пересобрать все модели: `./tools/garment/build.sh` (≈20 мин), одну: `./tools/garment/build.sh women_m`.
 
 ## Этапы
 
@@ -40,3 +43,4 @@ npm run dev
 - [x] Этап 3. Зоны печати (размеры и положение — `src/config/printZones.json`)
 - [x] Этап 4. Экспорт (PNG 300 dpi по деталям, мокап PNG)
 - [x] Эффекты мягкого DTF: растр, растр по переходам, потёртость (`src/editor/effects.ts`)
+- [ ] Женская футболка и размеры XS–XL (принт сохраняет мм при смене размера, кнопка «Масштабировать принт»)

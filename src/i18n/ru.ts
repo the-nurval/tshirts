@@ -1,6 +1,16 @@
 // Все тексты интерфейса. Новый язык — копия этого файла с тем же набором ключей.
 export const ru = {
   appTitle: 'Конструктор принтов',
+  garmentSection: 'Футболка',
+  kindMen: 'Мужская',
+  kindWomen: 'Женская',
+  fitOversize: 'оверсайз',
+  fitFitted: 'приталенная',
+  sizeLabel: 'Размер',
+  garmentInfo: 'Крой: {fit}. Ширина по груди {chest} мм.',
+  scaleHint: 'Принты перенесены с {from} на {to} без изменения размера в мм. Подогнать их под новую футболку?',
+  scaleButton: 'Масштабировать принт ×{k}',
+  scaleDismiss: 'Оставить как есть',
   fabricSection: 'Ткань',
   fabricColor: 'Цвет ткани',
   fabricColorHex: 'HEX-код цвета',

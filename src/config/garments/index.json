@@ -1,0 +1,34 @@
+[
+  {
+    "id": "men_s",
+    "kind": "men",
+    "size": "S",
+    "fit": "oversize",
+    "chestHalf": 560,
+    "sleeveBicepHalf": 232
+  },
+  {
+    "id": "men_m",
+    "kind": "men",
+    "size": "M",
+    "fit": "oversize",
+    "chestHalf": 580,
+    "sleeveBicepHalf": 240
+  },
+  {
+    "id": "men_l",
+    "kind": "men",
+    "size": "L",
+    "fit": "oversize",
+    "chestHalf": 600,
+    "sleeveBicepHalf": 248
+  },
+  {
+    "id": "men_xl",
+    "kind": "men",
+    "size": "XL",
+    "fit": "oversize",
+    "chestHalf": 620,
+    "sleeveBicepHalf": 255
+  }
+]

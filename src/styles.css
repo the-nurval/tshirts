@@ -474,3 +474,23 @@ h2 {
   border-radius: var(--control-radius);
   image-rendering: auto;
 }
+
+/* ---------- Выбор футболки */
+.chip-size {
+  min-width: 48px;
+}
+.chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* Плашка внутри карточки: радиус = радиус карточки − её внутренний отступ */
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--control-radius);
+  background: #eef3fe;
+  font-size: 14px;
+  line-height: 20px;
+}

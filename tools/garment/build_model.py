@@ -30,8 +30,34 @@ import pattern as P  # noqa: E402
 SPACING = 12.0          # мм, шаг сетки ткани
 MM = 0.001
 Z0 = 0.02               # высота линии плеча выкройки (y=0) над основанием шеи манекена, м
-ARM_ANGLE = math.radians(40)  # угол руки от вертикали
-SLEEVE_AXIS_START = (0.186, -0.088)  # (|x|, z) начала оси рукава, м
+
+# Профили тела (манекена) по крою. Ширины колец (a — полуширина, b — полуглубина, м) и положение рук
+# масштабируются по ширине изделия относительно базового размера M (ref_chest).
+BODY_PROFILES = {
+    "oversize": dict(
+        ref_chest=580,
+        rings=[(0.04, .048, .044), (0.0, .055, .050), (-0.015, .10, .075), (-0.035, .16, .095),
+               (-0.06, .195, .105), (-0.10, .20, .115), (-0.16, .185, .125), (-0.26, .175, .125),
+               (-0.45, .155, .110), (-0.65, .165, .115), (-0.95, .165, .115)],
+        interpolate=False, bust=None, ring_exp=2.6, sewing_force=6,
+        arm_angle=40, sleeve_axis=(0.186, -0.088), arm_joint=(0.17, -0.09),
+        arm_radii=(0.05, 0.042), shoulder_r=0.055, wrap_b=0.15,
+    ),
+    "fitted": dict(
+        ref_chest=450,
+        rings=[(0.04, .040, .036), (0.0, .046, .042), (-0.015, .072, .056), (-0.03, .125, .070),
+               (-0.05, .158, .080), (-0.08, .163, .086), (-0.13, .150, .092), (-0.20, .143, .094),
+               (-0.28, .135, .088), (-0.38, .120, .080), (-0.50, .133, .090), (-0.62, .142, .098),
+               (-0.85, .142, .098)],
+        ring_exp=2.3, sewing_force=10,
+        interpolate=True,
+        # грудь: выпуклость спереди (y < 0), м
+        bust=dict(z=-0.20, x=0.082, amp=0.032, sz=0.055, sx=0.055),
+        arm_angle=36, sleeve_axis=(0.162, -0.07), arm_joint=(0.15, -0.076),
+        arm_radii=(0.04, 0.034), shoulder_r=0.043, wrap_b=0.12,
+    ),
+}
+PROFILE = dict(BODY_PROFILES["oversize"], scale=1.0)  # задаётся в main() по мерке
 SIM_FRAMES = 160
 SMOOTH_ITERS = int(os.environ.get("SMOOTH_ITERS", 6))   # сглаживание формы
 SHADE_ITERS = int(os.environ.get("SHADE_ITERS", 80))     # доп. сглаживание только для освещения
@@ -108,13 +134,15 @@ class EllipseWrap:
 
 
 def sleeve_frame(sgn):
-    a = Vector((sgn * math.sin(ARM_ANGLE), 0, -math.cos(ARM_ANGLE)))
-    u = Vector((sgn * math.cos(ARM_ANGLE), 0, math.sin(ARM_ANGLE)))
+    ang = math.radians(PROFILE["arm_angle"])
+    a = Vector((sgn * math.sin(ang), 0, -math.cos(ang)))
+    u = Vector((sgn * math.cos(ang), 0, math.sin(ang)))
     # t выбирается так, чтобы лицевая сторона выкройки смотрела наружу (без зеркального отражения)
     t = Vector((0, 1, 0))
     if t.cross(a).dot(u) > 0:
         t = -t
-    s = Vector((sgn * SLEEVE_AXIS_START[0], 0, SLEEVE_AXIS_START[1]))
+    sx, sz = PROFILE["sleeve_axis"]
+    s = Vector((sgn * sx * PROFILE["scale"], 0, sz))
     return s, a, u, t
 
 
@@ -139,36 +167,45 @@ def superellipse_ring(z, a, b, n=48, e=2.6):
 
 
 def build_mannequin():
-    rings = [
-        (0.04, .048, .044), (0.0, .055, .050), (-0.015, .10, .075), (-0.035, .16, .095),
-        (-0.06, .195, .105), (-0.10, .20, .115), (-0.16, .185, .125), (-0.26, .175, .125),
-        (-0.45, .155, .110), (-0.65, .165, .115), (-0.95, .165, .115),
-    ]
+    pr, k = PROFILE, PROFILE["scale"]
+    rings = [(z, a * k, b * k) for z, a, b in pr["rings"]]
+    if pr["interpolate"]:  # частые кольца — чтобы грудь и талия были гладкими
+        zs = np.arange(rings[0][0], rings[-1][0] - 1e-9, -0.015)
+        rz = [r[0] for r in rings][::-1]
+        rings = [(z, float(np.interp(z, rz, [r[1] for r in rings][::-1])),
+                  float(np.interp(z, rz, [r[2] for r in rings][::-1]))) for z in zs] + [rings[-1]]
     bm = bmesh.new()
+    bust = pr["bust"]
 
-    def tilt(p):
-        """Основание шеи и верх груди спереди опущены (как у человека), плавно затухает к z=-0.10."""
-        w = min(max((p[2] + 0.10) / 0.10, 0.0), 1.0)
-        return (p[0], p[1], p[2] + 0.35 * min(p[1], 0.0) * w)
+    def shape(p):
+        x, y, z = p
+        if bust and y < 0:
+            g = math.exp(-((z - bust["z"]) / bust["sz"]) ** 2 - ((abs(x) - bust["x"] * k) / (bust["sx"] * k)) ** 2)
+            y -= bust["amp"] * k * g * min(1.0, -y / 0.03)
+        # основание шеи и верх груди спереди опущены (как у человека), плавно затухает к z=-0.10
+        w = min(max((z + 0.10) / 0.10, 0.0), 1.0)
+        return (x, y, z + 0.35 * min(y, 0.0) * w)
 
-    loops = [[bm.verts.new(tilt(p)) for p in superellipse_ring(*r)] for r in rings]
+    loops = [[bm.verts.new(shape(p)) for p in superellipse_ring(*r, n=64 if pr["interpolate"] else 48, e=pr["ring_exp"])] for r in rings]
     n = len(loops[0])
     for r0, r1 in zip(loops, loops[1:]):
         for i in range(n):
             bm.faces.new((r0[i], r0[(i + 1) % n], r1[(i + 1) % n], r1[i]))
     bm.faces.new(loops[0])
     bm.faces.new(list(reversed(loops[-1])))
+    jx, jz = pr["arm_joint"]
+    r1, r2 = pr["arm_radii"]
     for sgn in (1, -1):
         s, a, u, t = sleeve_frame(sgn)
-        joint = Vector((sgn * 0.17, 0, -0.09))
-        geom = bmesh.ops.create_cone(bm, cap_ends=True, segments=24, radius1=0.05, radius2=0.042,
+        joint = Vector((sgn * jx * k, 0, jz))
+        geom = bmesh.ops.create_cone(bm, cap_ends=True, segments=24, radius1=r1 * k, radius2=r2 * k,
                                      depth=0.46)
         rot = a.to_track_quat("Z", "Y").to_matrix().to_4x4()
         center = joint + a * 0.23
         mat = rot.copy()
         mat.translation = center
         bmesh.ops.transform(bm, matrix=mat, verts=geom["verts"])
-        sph = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=0.055)
+        sph = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=pr["shoulder_r"] * k)
         bmesh.ops.translate(bm, vec=joint, verts=sph["verts"])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)  # нормали наружу — иначе столкновения тянут ткань внутрь
     bm.normal_update()
@@ -197,7 +234,10 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
 
-    wrap = EllipseWrap(m["chestHalf"] / 2 * MM, 0.15)
+    PROFILE.clear()
+    PROFILE.update(BODY_PROFILES[m["fit"]])
+    PROFILE["scale"] = m["chestHalf"] / PROFILE["ref_chest"]
+    wrap = EllipseWrap(m["chestHalf"] / 2 * MM, PROFILE["wrap_b"] * PROFILE["scale"])
     sleeve_r_mm = m["sleeveBicepHalf"] * 2 / (2 * math.pi)
 
     all_pos, all_uvpat, all_faces, face_piece, vert_piece = [], [], [], [], []
@@ -243,10 +283,12 @@ def main():
         (("sleeve_right", "underarm_r"), ("sleeve_right", "underarm_l")),
     ]
     pairs = []
+    seam_pairs = {}
     for sa, sb in seams:
         ia, ib = segs_global[sa], segs_global[sb]
         assert len(ia) == len(ib), f"шов {sa}↔{sb}: {len(ia)} != {len(ib)} точек"
         pairs.extend(zip(ia, ib))
+        seam_pairs[f"{sa[0]}.{sa[1]}↔{sb[0]}.{sb[1]}"] = list(zip(ia, ib))
     pairs = [(a, b) for a, b in pairs if a != b]
 
     # ---- объект ткани
@@ -290,7 +332,7 @@ def main():
     s.bending_stiffness = float(os.environ.get("BENDING", 20))
     s.tension_damping = 5
     s.use_sewing_springs = True
-    s.sewing_force_max = 6.0
+    s.sewing_force_max = float(PROFILE["sewing_force"])
     s.effector_weights.gravity = 0.0
     s.effector_weights.keyframe_insert("gravity", frame=50)
     s.effector_weights.gravity = 1.0
@@ -326,6 +368,10 @@ def main():
 
     sew_gap = np.array([np.linalg.norm(sim[a] - sim[b]) for a, b in pairs])
     print(f"зазор швов после симуляции: среднее {sew_gap.mean()*1000:.1f} мм, макс {sew_gap.max()*1000:.1f} мм")
+    for name, pp in seam_pairs.items():
+        g = max(np.linalg.norm(sim[a] - sim[b]) for a, b in pp)
+        if g > 0.005:
+            print(f"  шов {name}: макс зазор {g*1000:.1f} мм")
 
     # ---- финальный меш: сварка швов
     bpy.data.objects.remove(cloth)

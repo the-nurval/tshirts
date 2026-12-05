@@ -1,0 +1,21 @@
+{
+  "kind": "women",
+  "size": "L",
+  "fit": "fitted",
+  "comment": "Типовые мерки готового изделия (без припусков), мм. Источник выкройки и 3D-модели. chestHalf — ширина изделия по груди (от подмышки до подмышки).",
+  "bodyLength": 645,
+  "chestHalf": 475,
+  "waistHalf": 435,
+  "hemHalf": 465,
+  "waistFromTop": 410,
+  "neckWidth": 184,
+  "neckDropFront": 103,
+  "neckDropBack": 20,
+  "shoulderWidth": 395,
+  "shoulderSlope": 45,
+  "armholeDepth": 228,
+  "sleeveLength": 165,
+  "sleeveBicepHalf": 170,
+  "sleeveOpeningHalf": 160,
+  "neckRibHeight": 18
+}

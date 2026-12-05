@@ -1,11 +1,32 @@
 #!/usr/bin/env bash
-# Пересборка выкройки, чертежа и 3D-модели для размера (по умолчанию m).
-# Требуется Python-окружение с Blender (bpy) и triangle, путь — в BPY_PYTHON.
+# Пересборка выкроек и 3D-моделей.
+#   tools/garment/build.sh            — все модели (мужская и женская, XS–XL)
+#   tools/garment/build.sh women_m    — одна модель
+# Требуется Python-окружение с Blender (bpy) и triangle, путь — в BPY_PYTHON. JOBS — сколько моделей считать параллельно.
 set -euo pipefail
-SIZE="${1:-m}"
 BPY_PYTHON="${BPY_PYTHON:-/opt/bpyenv/bin/python}"
+JOBS="${JOBS:-3}"
 cd "$(dirname "$0")/../.."
-python3 tools/garment/pattern.py "tools/garment/measurements/${SIZE}.json" "src/config/garment.${SIZE}.json"
-python3 tools/garment/pattern_svg.py "src/config/garment.${SIZE}.json" "docs/stage0/pattern_${SIZE}.svg"
-"$BPY_PYTHON" tools/garment/build_model.py "tools/garment/measurements/${SIZE}.json" \
-  "public/models/tshirt_${SIZE}.glb" --preview docs/stage0
+mkdir -p src/config/garments public/models
+
+if [ $# -gt 0 ]; then NAMES=("$@"); else
+  NAMES=(); for f in tools/garment/measurements/*.json; do NAMES+=("$(basename "$f" .json)"); done
+fi
+
+build_one() {
+  local name="$1" preview=()
+  # превью (сетка, отчёт о растяжении) — только для базовых размеров M
+  case "$name" in *_m) preview=(--preview "docs/models/$name");; esac
+  python3 tools/garment/pattern.py "tools/garment/measurements/$name.json" "src/config/garments/$name.json" > /dev/null
+  "$BPY_PYTHON" tools/garment/build_model.py "tools/garment/measurements/$name.json" \
+    "public/models/tshirt_$name.glb" "${preview[@]}" > "${LOGDIR:-/tmp}/build_$name.log" 2>&1 \
+    || { echo "ОШИБКА $name, лог: /tmp/build_$name.log"; return 1; }
+  echo "$name: $(grep -E 'зазор швов' "${LOGDIR:-/tmp}/build_$name.log")"
+}
+
+for name in "${NAMES[@]}"; do
+  while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 1; done
+  build_one "$name" &
+done
+wait
+python3 tools/garment/index.py

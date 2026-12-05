@@ -1,3 +1,4 @@
+import { activeGarment, garmentSlug } from '../config/garment'
 import { rotatedHalfSize, type PrintItem, type PrintPieceId } from './design'
 import { drawPrints } from './printTextures'
 
@@ -27,7 +28,7 @@ export function printBounds(items: PrintItem[]) {
 }
 
 export function exportFileName(piece: PrintPieceId, widthMm: number, heightMm: number) {
-  return `${FILE_SLUG[piece]}_${Math.round(widthMm)}x${Math.round(heightMm)}mm_${EXPORT_DPI}dpi.png`
+  return `${FILE_SLUG[piece]}_${garmentSlug(activeGarment())}_${Math.round(widthMm)}x${Math.round(heightMm)}mm_${EXPORT_DPI}dpi.png`
 }
 
 export class ExportTooLargeError extends Error {}

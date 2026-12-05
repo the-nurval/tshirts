@@ -10,14 +10,15 @@ import {
   useGLTF,
 } from '@react-three/drei'
 import * as THREE from 'three'
-import { modelUrl } from '../config/garment'
+import { DEFAULT_GARMENT_ID, modelUrl } from '../config/garment'
 import { useT } from '../i18n'
 import { ClothSway, injectSway } from './clothSway'
 import { printTexture } from '../editor/printTextures'
 import { mockup } from '../editor/mockup'
 
 // Модель: Y вверх, перед смотрит на +Z, линия плеча около y=0, низ около y=-0.67 м.
-const MODEL_OFFSET_Y = 0.33
+/** Низ любой футболки ставим на одну высоту над «полом» — разные размеры стоят одинаково. */
+const HEM_Y = -0.34
 const FLOOR_Y = -0.36
 
 function makeFabricMaterial(name: string): THREE.MeshPhysicalMaterial {
@@ -53,10 +54,10 @@ function makeFabricMaterial(name: string): THREE.MeshPhysicalMaterial {
   return mat
 }
 
-function Tshirt({ color }: { color: string }) {
-  const gltf = useGLTF(modelUrl)
+function Tshirt({ color, url }: { color: string; url: string }) {
+  const gltf = useGLTF(url)
 
-  const { scene, materials } = useMemo(() => {
+  const { scene, materials, offsetY } = useMemo(() => {
     const root = gltf.scene.clone(true)
     const mats: THREE.MeshPhysicalMaterial[] = []
     root.traverse((obj) => {
@@ -73,7 +74,8 @@ function Tshirt({ color }: { color: string }) {
       mesh.receiveShadow = true
       mats.push(mat)
     })
-    return { scene: root, materials: mats }
+    const box = new THREE.Box3().setFromObject(root)
+    return { scene: root, materials: mats, offsetY: HEM_Y - box.min.y }
   }, [gltf])
 
   useEffect(() => {
@@ -85,7 +87,7 @@ function Tshirt({ color }: { color: string }) {
 
   useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
 
-  return <primitive object={scene} position={[0, MODEL_OFFSET_Y, 0]} />
+  return <primitive object={scene} position={[0, offsetY, 0]} />
 }
 
 /**
@@ -124,7 +126,7 @@ function Loader() {
   )
 }
 
-export function Viewer3D({ color }: { color: string }) {
+export function Viewer3D({ color, garmentId }: { color: string; garmentId: string }) {
   const t = useT()
   return (
     <div className="viewer">
@@ -161,7 +163,7 @@ export function Viewer3D({ color }: { color: string }) {
 
         <Suspense fallback={<Loader />}>
           <Bounds fit observe margin={1.15}>
-            <Tshirt color={color} />
+            <Tshirt color={color} url={modelUrl(garmentId)} />
           </Bounds>
           <ContactShadows position={[0, FLOOR_Y, 0]} opacity={0.35} scale={2} blur={2.4} far={0.8} resolution={512} />
         </Suspense>
@@ -184,4 +186,4 @@ export function Viewer3D({ color }: { color: string }) {
   )
 }
 
-useGLTF.preload(modelUrl)
+useGLTF.preload(modelUrl(DEFAULT_GARMENT_ID))
