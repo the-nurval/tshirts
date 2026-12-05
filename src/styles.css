@@ -476,8 +476,13 @@ h2 {
 }
 
 /* ---------- Выбор футболки */
+.chips-sizes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
 .chip-size {
-  min-width: 48px;
+  padding-inline: 0;
+  text-align: center;
 }
 .chip:disabled {
   opacity: 0.5;

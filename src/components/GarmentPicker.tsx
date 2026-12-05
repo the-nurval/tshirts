@@ -39,7 +39,7 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
       </div>
       <div className="field">
         <span className="field-label">{t.sizeLabel}</span>
-        <div className="chips" role="group" aria-label={t.sizeLabel}>
+        <div className="chips chips-sizes" role="group" aria-label={t.sizeLabel}>
           {sizes.map((g) => (
             <button
               key={g.id}
