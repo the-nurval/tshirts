@@ -1,10 +1,17 @@
 {
-  "comment": "Зоны печати. Положение задаётся от опорной точки детали: горловины (перед, спинка) или верха рукава. offsetXMm — сдвиг центра зоны от центральной линии, плюс — вправо на выкройке (на переде это левая сторона того, кто носит). topFromRefMm — от опорной точки до верхнего края зоны. Размеры — максимальный размер принта в зоне.",
-  "zones": [
+  "comment": "Зоны печати, отдельно для мужской и женской футболки; внутри вида — одинаковые в мм для всех размеров (подобраны по XS). Положение задаётся от опорной точки детали: горловины (перед, спинка) или верха рукава. offsetXMm — сдвиг центра зоны от центральной линии, плюс — вправо на выкройке (на переде это левая сторона того, кто носит). topFromRefMm — от опорной точки до верхнего края зоны. Размеры — максимальный размер принта в зоне. id одинаковые у обоих видов — при смене вида принт остаётся в своей зоне.",
+  "men": [
     { "id": "chest", "piece": "front", "nameKey": "zoneChest", "widthMm": 300, "heightMm": 400, "offsetXMm": 0, "topFromRefMm": 80, "default": true },
     { "id": "left_chest", "piece": "front", "nameKey": "zoneLeftChest", "widthMm": 100, "heightMm": 100, "offsetXMm": 110, "topFromRefMm": 60 },
     { "id": "back", "piece": "back", "nameKey": "zoneBack", "widthMm": 300, "heightMm": 400, "offsetXMm": 0, "topFromRefMm": 80, "default": true },
     { "id": "sleeve_left", "piece": "sleeve_left", "nameKey": "zoneSleeve", "widthMm": 90, "heightMm": 120, "offsetXMm": 0, "topFromRefMm": 50, "default": true },
     { "id": "sleeve_right", "piece": "sleeve_right", "nameKey": "zoneSleeve", "widthMm": 90, "heightMm": 120, "offsetXMm": 0, "topFromRefMm": 50, "default": true }
+  ],
+  "women": [
+    { "id": "chest", "piece": "front", "nameKey": "zoneChest", "widthMm": 250, "heightMm": 330, "offsetXMm": 0, "topFromRefMm": 70, "default": true },
+    { "id": "left_chest", "piece": "front", "nameKey": "zoneLeftChest", "widthMm": 80, "heightMm": 80, "offsetXMm": 85, "topFromRefMm": 50 },
+    { "id": "back", "piece": "back", "nameKey": "zoneBack", "widthMm": 250, "heightMm": 330, "offsetXMm": 0, "topFromRefMm": 70, "default": true },
+    { "id": "sleeve_left", "piece": "sleeve_left", "nameKey": "zoneSleeve", "widthMm": 75, "heightMm": 75, "offsetXMm": 0, "topFromRefMm": 40, "default": true },
+    { "id": "sleeve_right", "piece": "sleeve_right", "nameKey": "zoneSleeve", "widthMm": 75, "heightMm": 75, "offsetXMm": 0, "topFromRefMm": 40, "default": true }
   ]
 }

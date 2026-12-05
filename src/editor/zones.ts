@@ -1,5 +1,6 @@
 import zonesJson from '../config/printZones.json'
 import type { Dict } from '../i18n/ru'
+import { activeGarment, type GarmentKind } from '../config/garment'
 import { pieceById, pieceReference, rotatedHalfSize, type PrintItem, type PrintPieceId } from './design'
 
 export interface PrintZone {
@@ -13,14 +14,19 @@ export interface PrintZone {
   default?: boolean
 }
 
-export const zones = zonesJson.zones as PrintZone[]
+const ZONES: Record<GarmentKind, PrintZone[]> = { men: zonesJson.men as PrintZone[], women: zonesJson.women as PrintZone[] }
+
+/** Зоны текущей футболки (мужская или женская). */
+export function zones() {
+  return ZONES[activeGarment().kind]
+}
 
 export function zonesForPiece(piece: PrintPieceId) {
-  return zones.filter((z) => z.piece === piece)
+  return zones().filter((z) => z.piece === piece)
 }
 
 export function zoneById(id: string | null) {
-  return id ? (zones.find((z) => z.id === id) ?? null) : null
+  return id ? (zones().find((z) => z.id === id) ?? null) : null
 }
 
 export function defaultZone(piece: PrintPieceId) {
