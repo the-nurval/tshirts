@@ -69,14 +69,29 @@ def torso(m, neck_drop):
     sp = (m["shoulderWidth"] / 2, m["shoulderSlope"])
     ua = (m["chestHalf"] / 2, m["armholeDepth"])
     hem_y = m["bodyLength"]
-    armhole_r = bezier(sp, (sp[0] + 2, sp[1] + 110), (ua[0] - 14, ua[1] - 30), ua)
+    if m["fit"] == "fitted":
+        # втачной рукав: пройма уходит вниз почти вертикально и закругляется к подмышке
+        depth = ua[1] - sp[1]
+        armhole_r = bezier(sp, (sp[0] - 6, sp[1] + 0.45 * depth), (ua[0] - 0.55 * (ua[0] - sp[0]) - 18, ua[1]), ua)
+        # приталенный бок: от подмышки к талии и снова чуть шире к низу
+        hem_x = m["hemHalf"] / 2
+        waist_x, waist_y = m["waistHalf"] / 2, m["waistFromTop"]
+        upper = bezier(ua, (ua[0], ua[1] + 0.4 * (waist_y - ua[1])), (waist_x, waist_y - 0.4 * (waist_y - ua[1])),
+                       (waist_x, waist_y))
+        lower = bezier((waist_x, waist_y), (waist_x, waist_y + 0.4 * (hem_y - waist_y)),
+                       (hem_x, hem_y - 0.4 * (hem_y - waist_y)), (hem_x, hem_y))
+        side_r = upper + lower[1:]
+    else:
+        armhole_r = bezier(sp, (sp[0] + 2, sp[1] + 110), (ua[0] - 14, ua[1] - 30), ua)
+        hem_x = ua[0]
+        side_r = line(ua, (ua[0], hem_y))
     segs = [
         ("neck", neckline(hw, neck_drop)),
         ("shoulder_r", line((hw, 0), sp)),
         ("armhole_r", armhole_r),
-        ("side_r", line(ua, (ua[0], hem_y))),
-        ("hem", line((ua[0], hem_y), (-ua[0], hem_y))),
-        ("side_l", line((-ua[0], hem_y), (-ua[0], ua[1]))),
+        ("side_r", side_r),
+        ("hem", line((hem_x, hem_y), (-hem_x, hem_y))),
+        ("side_l", list(reversed(mirror_x(side_r)))),
         ("armhole_l", list(reversed(mirror_x(armhole_r)))),
         ("shoulder_l", line((-sp[0], sp[1]), (-hw, 0))),
     ]
@@ -166,6 +181,7 @@ def garment_config(m):
                     (0, m["neckRibHeight"]), (0, 0)])]
     sleeve_lm = {"capTop": (0, 0), "cuffCenter": (0, m["sleeveLength"])}
     return {
+        "kind": m["kind"],
         "size": m["size"],
         "fit": m["fit"],
         "units": "mm",

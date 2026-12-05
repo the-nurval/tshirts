@@ -13,7 +13,7 @@ export function ExportPanel({ design }: { design: Design }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const pieces = printablePieces.filter((p) => design[p.id].length > 0)
+  const pieces = printablePieces().filter((p) => design[p.id].length > 0)
   const hasProblems = pieces.some((p) => design[p.id].some((it) => !isPrintOk(it)))
 
   const exportPiece = async (id: PrintPieceId) => {

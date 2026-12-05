@@ -1,0 +1,82 @@
+[
+  {
+    "id": "men_xs",
+    "kind": "men",
+    "size": "XS",
+    "fit": "oversize",
+    "chestHalf": 540,
+    "sleeveBicepHalf": 225
+  },
+  {
+    "id": "men_s",
+    "kind": "men",
+    "size": "S",
+    "fit": "oversize",
+    "chestHalf": 560,
+    "sleeveBicepHalf": 232
+  },
+  {
+    "id": "men_m",
+    "kind": "men",
+    "size": "M",
+    "fit": "oversize",
+    "chestHalf": 580,
+    "sleeveBicepHalf": 240
+  },
+  {
+    "id": "men_l",
+    "kind": "men",
+    "size": "L",
+    "fit": "oversize",
+    "chestHalf": 600,
+    "sleeveBicepHalf": 248
+  },
+  {
+    "id": "men_xl",
+    "kind": "men",
+    "size": "XL",
+    "fit": "oversize",
+    "chestHalf": 620,
+    "sleeveBicepHalf": 255
+  },
+  {
+    "id": "women_xs",
+    "kind": "women",
+    "size": "XS",
+    "fit": "fitted",
+    "chestHalf": 410,
+    "sleeveBicepHalf": 148
+  },
+  {
+    "id": "women_s",
+    "kind": "women",
+    "size": "S",
+    "fit": "fitted",
+    "chestHalf": 430,
+    "sleeveBicepHalf": 155
+  },
+  {
+    "id": "women_m",
+    "kind": "women",
+    "size": "M",
+    "fit": "fitted",
+    "chestHalf": 450,
+    "sleeveBicepHalf": 162
+  },
+  {
+    "id": "women_l",
+    "kind": "women",
+    "size": "L",
+    "fit": "fitted",
+    "chestHalf": 475,
+    "sleeveBicepHalf": 170
+  },
+  {
+    "id": "women_xl",
+    "kind": "women",
+    "size": "XL",
+    "fit": "fitted",
+    "chestHalf": 500,
+    "sleeveBicepHalf": 178
+  }
+]

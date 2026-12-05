@@ -23,7 +23,7 @@ export function PieceTabs({ value, onChange, counts, problems }: {
   const name = usePieceName()
   return (
     <div className="tabs" role="tablist">
-      {printablePieces.map((p) => (
+      {printablePieces().map((p) => (
         <button
           key={p.id}
           type="button"

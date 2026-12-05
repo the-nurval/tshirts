@@ -1,0 +1,18 @@
+{
+  "kind": "men",
+  "size": "L",
+  "fit": "oversize",
+  "comment": "Типовые мерки готового изделия (без припусков), мм. Источник выкройки и 3D-модели. chestHalf — ширина изделия по груди (от подмышки до подмышки).",
+  "bodyLength": 735,
+  "chestHalf": 600,
+  "neckWidth": 205,
+  "neckDropFront": 92,
+  "neckDropBack": 20,
+  "shoulderWidth": 560,
+  "shoulderSlope": 40,
+  "armholeDepth": 308,
+  "sleeveLength": 235,
+  "sleeveBicepHalf": 248,
+  "sleeveOpeningHalf": 216,
+  "neckRibHeight": 20
+}

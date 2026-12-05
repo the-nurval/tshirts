@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { printablePieces, type Design, type PrintItem, type PrintPieceId } from './design'
+import { PRINT_PIECE_IDS, pieceById, type Design, type PrintItem, type PrintPieceId } from './design'
 import { getImage } from './images'
 import { cachedEffect, renderWithEffect } from './effects'
 
@@ -16,17 +16,34 @@ interface PieceTexture {
 
 const pieces = new Map<PrintPieceId, PieceTexture>()
 
-for (const piece of printablePieces) {
-  const pxPerMm = Math.min(PREVIEW_PX_PER_MM, MAX_TEXTURE_SIDE / Math.max(piece.widthMm, piece.heightMm))
+for (const id of PRINT_PIECE_IDS) {
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(piece.widthMm * pxPerMm)
-  canvas.height = Math.round(piece.heightMm * pxPerMm)
   const ctx = canvas.getContext('2d')!
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.flipY = false // UV из glTF: v растёт вниз, как у холста
   texture.anisotropy = 8
-  pieces.set(piece.id, { canvas, ctx, texture, pxPerMm })
+  pieces.set(id, { canvas, ctx, texture, pxPerMm: 1 })
+}
+fitTexturesToGarment()
+
+/**
+ * Подогнать холсты текстур под детали текущей футболки (после смены футболки или размера).
+ * Размер текстуры в WebGL неизменяемый, поэтому при изменении она пересоздаётся (dispose).
+ */
+export function fitTexturesToGarment() {
+  for (const [id, pt] of pieces) {
+    const piece = pieceById(id)
+    const pxPerMm = Math.min(PREVIEW_PX_PER_MM, MAX_TEXTURE_SIDE / Math.max(piece.widthMm, piece.heightMm))
+    const w = Math.round(piece.widthMm * pxPerMm)
+    const h = Math.round(piece.heightMm * pxPerMm)
+    if (pt.canvas.width === w && pt.canvas.height === h && pt.pxPerMm === pxPerMm) continue
+    pt.canvas.width = w
+    pt.canvas.height = h
+    pt.pxPerMm = pxPerMm
+    pt.texture.dispose()
+    pt.texture.needsUpdate = true
+  }
 }
 
 /** Текстура принтов детали: прозрачный фон, UV (0,0) — левый верхний угол детали. */
@@ -74,8 +91,8 @@ let frame = 0
 
 /** Перерисовать текстуры изменившихся деталей (не чаще одного раза за кадр). */
 export function updatePrintTextures(design: Design, prev: Design | null) {
-  for (const p of printablePieces) {
-    if (!prev || prev[p.id] !== design[p.id]) pending.add(p.id)
+  for (const id of PRINT_PIECE_IDS) {
+    if (!prev || prev[id] !== design[id]) pending.add(id)
   }
   latest = design
   if (frame || pending.size === 0) return
