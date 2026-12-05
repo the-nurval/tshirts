@@ -1,9 +1,15 @@
 import { activeGarment, garmentSlug } from '../config/garment'
+import { loadPrefs, savePrefs } from './prefs'
 
-/** Номер заказа или имя клиента — попадает в имена файлов, placement.txt и мокап-лист. */
-let orderName = ''
+/** Номер заказа или имя клиента — попадает в имена файлов, placement.txt и мокап-лист. Помнится, пока поле не очистят. */
+let orderName = (loadPrefs().orderName ?? '').trim()
+/** Как ввели (с пробелами) — для поля ввода после перезагрузки. */
+export function savedOrderInput() {
+  return loadPrefs().orderName ?? ''
+}
 export function setOrderName(v: string) {
   orderName = v.trim()
+  savePrefs({ orderName: v })
 }
 export function getOrderName() {
   return orderName

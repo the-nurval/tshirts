@@ -1,9 +1,10 @@
 import { garmentIndex } from '../config/garment'
 
-/** Что помним между заходами (только в этом браузере): футболка, размер и цвет ткани. Принты не сохраняются. */
+/** Что помним между заходами (только в этом браузере): футболка, размер, цвет ткани и заказ. Принты не сохраняются. */
 export interface Prefs {
   garmentId?: string
   fabricColor?: string
+  orderName?: string
 }
 
 const KEY = 'tshirt-prefs-v1'
@@ -14,15 +15,17 @@ export function loadPrefs(): Prefs {
     return {
       garmentId: garmentIndex.some((g) => g.id === raw.garmentId) ? raw.garmentId : undefined,
       fabricColor: typeof raw.fabricColor === 'string' && /^#[0-9a-f]{6}$/i.test(raw.fabricColor) ? raw.fabricColor : undefined,
+      orderName: typeof raw.orderName === 'string' ? raw.orderName.slice(0, 60) : undefined,
     }
   } catch {
     return {}
   }
 }
 
+/** Дописывает переданные поля к сохранённым (остальные не трогает). */
 export function savePrefs(p: Prefs) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(p))
+    localStorage.setItem(KEY, JSON.stringify({ ...loadPrefs(), ...p }))
   } catch {
     // приватный режим или запрет хранилища — просто не запоминаем
   }

@@ -93,7 +93,7 @@ export const ru = {
   exportAll: 'Скачать все файлы',
   orderLabel: 'Заказ',
   orderPlaceholder: 'Номер или клиент, например А-123 Иванов',
-  orderHint: 'Попадёт в имена файлов, placement.txt и мокап-лист. Необязательно.',
+  orderHint: 'Попадёт в имена файлов, placement.txt и мокап-лист. Необязательно. Запоминается, пока не очистите поле.',
   orderLine: 'Заказ: {name}',
   exportZip: 'Скачать ZIP для заказа',
   exportZipHint: 'В архиве: файлы для печати, отступы (placement.txt) и мокап-лист.',

@@ -206,11 +206,28 @@ export function Viewer3D({ color, garmentId, design, drag }: {
   const t = useT()
   const [zones, setZones] = useState(false)
   const [loading, setLoading] = useState(false)
-  useEffect(() => setZonesOnTextures(zones), [zones])
+  // Пока принт тянут по модели, зоны видны всегда — после отпускания возвращается выбор кнопки
+  const [dragging, setDragging] = useState(false)
+  const showZones = zones || dragging
+  useEffect(() => setZonesOnTextures(showZones), [showZones])
   // Новые зоны при смене мужская/женская — перерисовать
   useEffect(() => {
-    if (zones) setZonesOnTextures(true)
-  }, [garmentId, zones])
+    if (showZones) setZonesOnTextures(true)
+  }, [garmentId, showZones])
+  const dragHandlers = useMemo<PrintDragHandlers>(
+    () => ({
+      onPick: (piece, id) => {
+        setDragging(true)
+        drag.onPick(piece, id)
+      },
+      onMove: drag.onMove,
+      onEnd: () => {
+        setDragging(false)
+        drag.onEnd()
+      },
+    }),
+    [drag],
+  )
   return (
     <div className="viewer">
       <Canvas
@@ -264,7 +281,7 @@ export function Viewer3D({ color, garmentId, design, drag }: {
         />
         <ClothSway />
         <MockupCapture />
-        <PrintDrag3D design={design} handlers={drag} />
+        <PrintDrag3D design={design} handlers={dragHandlers} />
       </Canvas>
       {loading && (
         <div className="viewer-overlay">

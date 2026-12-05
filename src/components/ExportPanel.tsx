@@ -3,7 +3,7 @@ import { fmt, useT } from '../i18n'
 import { pieceById, pieceReference, printablePieces, printOffsets, type Design, type PrintPieceId } from '../editor/design'
 import { makeZip } from '../editor/zip'
 import { printQuality } from '../editor/quality'
-import { fileTag, getOrderName, setOrderName } from '../editor/order'
+import { fileTag, getOrderName, savedOrderInput, setOrderName } from '../editor/order'
 import { isPrintOk } from '../editor/zones'
 import { ExportTooLargeError, PX_PER_MM, downloadBlob, mmToExportPx, printBounds, renderPiecePng } from '../editor/exportPrints'
 import { mockupFileName } from '../editor/mockup'
@@ -17,7 +17,7 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
   const pieceName = usePieceName()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [order, setOrder] = useState(getOrderName())
+  const [order, setOrder] = useState(savedOrderInput)
 
   const pieces = printablePieces().filter((p) => design[p.id].length > 0)
   const hasProblems = pieces.some((p) => design[p.id].some((it) => !isPrintOk(it)))
