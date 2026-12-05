@@ -1,6 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { fmt, useT } from '../i18n'
-import { pieceById, printOffsets, type PrintItem, type PrintPieceId } from '../editor/design'
+import { pieceById, pieceReference, printOffsets, rotatedHalfSize, type PrintItem, type PrintPieceId } from '../editor/design'
+import { printQuality, type PrintQuality } from '../editor/quality'
+import { NumField, formatNum } from './NumField'
 import { usePieceName } from './PieceTabs'
 import { zoneStatus, zonesForPiece } from '../editor/zones'
 import { EffectControls } from './EffectControls'
@@ -13,10 +15,11 @@ interface Props {
   onDelete: () => void
   onZone: (zoneId: string) => void
   onEffect: (effect: PrintEffect | null) => void
+  onPatch: (patch: Partial<PrintItem>, coalesce?: string) => void
   fabricColor: string
 }
 
-export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, fabricColor }: Props) {
+export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, onPatch, fabricColor }: Props) {
   const t = useT()
   const pieceName = usePieceName()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -52,42 +55,77 @@ export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffe
         <span className="field-hint">{fmt(t.uploadHint, { piece: pieceName(piece) })}</span>
         {error && <span className="field-error">{error}</span>}
       </div>
-      {selected ? <PrintInfo piece={piece} item={selected} onDelete={onDelete} onZone={onZone}>
+      {selected ? <PrintInfo key={selected.id} piece={piece} item={selected} onDelete={onDelete} onZone={onZone} onPatch={onPatch}>
           <EffectControls item={selected} fabricColor={fabricColor} onChange={onEffect} />
         </PrintInfo> : <p className="muted">{t.noSelection}</p>}
     </section>
   )
 }
 
-function PrintInfo({ piece, item, onDelete, onZone, children }: {
+function PrintInfo({ piece, item, onDelete, onZone, onPatch, children }: {
   children?: ReactNode
   piece: PrintPieceId
   item: PrintItem
   onDelete: () => void
   onZone: (zoneId: string) => void
+  onPatch: (patch: Partial<PrintItem>, coalesce?: string) => void
 }) {
   const t = useT()
+  const [locked, setLocked] = useState(true)
   const status = zoneStatus(item)
+  const ref = pieceReference(pieceById(piece))
   const off = printOffsets(pieceById(piece), item)
-  const mm = (v: number) => `${Math.round(v)} ${t.mm}`
-  const side = Math.round(off.fromCentreMm) === 0 ? '' : off.fromCentreMm < 0 ? ` ${t.toLeft}` : ` ${t.toRight}`
+  const quality = printQuality(item)
+
+  /** Новый размер: верхний край и центр по горизонтали остаются на месте (отступ от горловины не меняется). */
+  const resize = (w: number, h: number, coalesce?: string) => {
+    const top = item.cy - rotatedHalfSize(item).halfH
+    const next = { ...item, widthMm: Math.max(1, w), heightMm: Math.max(1, h) }
+    onPatch({ widthMm: next.widthMm, heightMm: next.heightMm, cy: top + rotatedHalfSize(next).halfH }, coalesce)
+  }
+  const setWidth = (w: number, c?: string) => resize(w, locked ? (item.heightMm * w) / item.widthMm : item.heightMm, c)
+  const setHeight = (h: number, c?: string) => resize(locked ? (item.widthMm * h) / item.heightMm : item.widthMm, h, c)
+  const setTop = (v: number, c?: string) => onPatch({ cy: ref.topY + v + rotatedHalfSize(item).halfH }, c)
+  const setCentre = (v: number, c?: string) => onPatch({ cx: ref.centreX + v }, c)
+  const setAngle = (v: number, c?: string) => onPatch({ angle: ((((v + 180) % 360) + 360) % 360) - 180 }, c)
+  const key = (f: string) => `num:${item.id}:${f}`
+
   return (
     <>
-      <dl className="stats">
-        <dt>{t.printSize}</dt>
-        <dd>
-          {Math.round(item.widthMm)} × {Math.round(item.heightMm)} {t.mm}
-        </dd>
-        <dt>{off.kind === 'neck' ? t.fromNeck : t.fromSleeveTop}</dt>
-        <dd>{mm(off.fromTopMm)}</dd>
-        <dt>{t.fromCentre}</dt>
-        <dd>
-          {mm(Math.abs(off.fromCentreMm))}
-          {side}
-        </dd>
-        <dt>{t.rotation}</dt>
-        <dd>{Math.round(item.angle)}°</dd>
-      </dl>
+      <div className="num-grid">
+        <NumField id="print-w" label={t.printWidth} unit={t.mm} value={item.widthMm} onCommit={(v) => setWidth(v)} onStep={(v) => setWidth(v, key('size'))} />
+        <button
+          type="button"
+          className="icon-button num-lock"
+          aria-pressed={locked}
+          aria-label={locked ? t.ratioLocked : t.ratioUnlocked}
+          title={locked ? t.ratioLocked : t.ratioUnlocked}
+          onClick={() => setLocked((v) => !v)}
+        >
+          <LockIcon locked={locked} />
+        </button>
+        <NumField id="print-h" label={t.printHeight} unit={t.mm} value={item.heightMm} onCommit={(v) => setHeight(v)} onStep={(v) => setHeight(v, key('size'))} />
+        <NumField
+          id="print-top"
+          label={off.kind === 'neck' ? t.fromNeck : t.fromSleeveTop}
+          unit={t.mm}
+          value={off.fromTopMm}
+          onCommit={(v) => setTop(v)}
+          onStep={(v) => setTop(v, key('top'))}
+        />
+        <span />
+        <NumField
+          id="print-x"
+          label={t.fromCentre}
+          unit={t.mm}
+          value={off.fromCentreMm}
+          onCommit={(v) => setCentre(v)}
+          onStep={(v) => setCentre(v, key('x'))}
+        />
+        <NumField id="print-angle" label={t.rotation} unit="°" value={item.angle} step={1} bigStep={15} onCommit={(v) => setAngle(v)} onStep={(v) => setAngle(v, key('angle'))} />
+      </div>
+      <span className="field-hint">{t.centreSignHint}</span>
+      {quality && <QualityRow q={quality} />}
       <div className="field">
         <span className="field-label">{t.zoneSection}</span>
         <div className="chips">
@@ -121,5 +159,41 @@ function PrintInfo({ piece, item, onDelete, onZone, children }: {
         {t.deletePrint}
       </button>
     </>
+  )
+}
+
+function LockIcon({ locked }: { locked: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+      <path d="M8.5 11.5 11.5 8.5" opacity={locked ? 1 : 0} />
+      <path d="M9 6.5 10.6 4.9a3 3 0 0 1 4.3 4.3L13.4 10.8" />
+      <path d="M11 13.5 9.4 15.1a3 3 0 0 1-4.3-4.3L6.6 9.2" />
+    </svg>
+  )
+}
+
+function QualityRow({ q }: { q: PrintQuality }) {
+  const t = useT()
+  if (q.kind === 'vector') {
+    return (
+      <div className="quality">
+        <span className="quality-dot is-good" aria-hidden="true" />
+        <span>{t.qualityVector}</span>
+      </div>
+    )
+  }
+  const label = { good: t.qualityGood, ok: t.qualityOk, poor: t.qualityPoor }[q.level]
+  return (
+    <div className="quality-block">
+      <div className="quality">
+        <span className={`quality-dot is-${q.level}`} aria-hidden="true" />
+        <span>
+          {t.qualityLabel}: <b>{Math.round(q.dpi)} dpi</b> — {label}
+        </span>
+      </div>
+      <span className={q.level === 'poor' ? 'field-error' : 'field-hint'}>
+        {fmt(t.qualityMax, { w: formatNum(Math.floor(q.maxGoodWidthMm)), h: formatNum(Math.floor(q.maxGoodHeightMm)) })}
+      </span>
+    </div>
   )
 }

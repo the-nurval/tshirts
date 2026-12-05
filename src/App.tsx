@@ -147,6 +147,13 @@ export function App() {
     dispatch({ type: 'update', piece, id: selected.id, patch: placeInZone(selected, zone) })
   }
 
+  /** Правка из полей ввода: зона пересчитывается по новому положению */
+  const patchSelected = (patch: Partial<PrintItem>, coalesce?: string) => {
+    if (!selected) return
+    const next = { ...selected, ...patch }
+    dispatch({ type: 'update', piece, id: selected.id, patch: { ...patch, zoneId: pickZone(piece, next) } }, { coalesce })
+  }
+
   const setEffect = (effect: PrintEffect | null) => {
     // Движение ползунка — один шаг отмены
     if (selected) dispatch({ type: 'update', piece, id: selected.id, patch: { effect } }, { coalesce: `effect:${selected.id}` })
@@ -276,7 +283,7 @@ export function App() {
           onScale={scalePrints}
           onDismissScale={() => setScaleFrom(null)}
         />
-        <PrintPanel piece={piece} selected={selected} onUpload={upload} onDelete={deleteSelected} onZone={moveToZone} onEffect={setEffect} fabricColor={fabricColor} />
+        <PrintPanel piece={piece} selected={selected} onUpload={upload} onDelete={deleteSelected} onZone={moveToZone} onEffect={setEffect} onPatch={patchSelected} fabricColor={fabricColor} />
         <section className="card">
           <h2 className="card-title">{t.fabricSection}</h2>
           <FabricColorControl value={fabricColor} onChange={setFabricColor} />
