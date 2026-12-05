@@ -13,7 +13,9 @@ interface Props {
   fabricColor: string
   selectedId: string | null
   onSelect: (id: string | null) => void
-  dispatch: (a: DesignAction) => void
+  /** gesture — промежуточный шаг перетаскивания/масштаба/поворота; onCommit — жест закончен (один шаг отмены). */
+  dispatch: (a: DesignAction, opts?: { gesture?: boolean }) => void
+  onCommit: () => void
   /** Подпись зоны на выкройке: короткая (название) или полная (с максимальным размером). */
   zoneLabel: (zone: PrintZone, full: boolean) => string
 }
@@ -32,14 +34,14 @@ const SNAP_PX = 10
  * задаёт viewportTransform, поэтому координаты объектов — это сразу мм детали.
  * Источник правды — состояние React (design); Fabric только показывает и сообщает об изменениях.
  */
-export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId, onSelect, dispatch, zoneLabel }: Props) {
+export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId, onSelect, dispatch, onCommit, zoneLabel }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<Canvas | null>(null)
   const outlineRef = useRef<Polygon | null>(null)
   /** Идёт масштабирование мышью/пальцем — картинку с эффектом пересчитаем, когда отпустят. */
   const scalingRef = useRef(false)
-  const cb = useRef({ onSelect, dispatch, piece, items, selectedId, zoneLabel })
-  cb.current = { onSelect, dispatch, piece, items, selectedId, zoneLabel }
+  const cb = useRef({ onSelect, dispatch, onCommit, piece, items, selectedId, zoneLabel })
+  cb.current = { onSelect, dispatch, onCommit, piece, items, selectedId, zoneLabel }
 
   // Создание холста (один раз)
   useEffect(() => {
@@ -52,6 +54,8 @@ export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId
       uniformScaling: true,
       backgroundColor: 'transparent',
     })
+    // Shift в Fabric по умолчанию добавляет объект к выделению — у нас всегда один принт, Shift нужен для других жестов.
+    ;(canvas as unknown as { selectionKey: null }).selectionKey = null
     canvasRef.current = canvas
 
     const fit = () => {
@@ -82,19 +86,19 @@ export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId
     }
 
     // Привязка: центр принта — к центральной линии зоны, верхний край — к верху зоны.
-    const snap = (obj: Tagged) => {
+    const snap = (obj: Tagged, axes = { x: true, y: true }) => {
       const probe = candidate(obj)
       const zone = probe && zoneById(pickZone(cb.current.piece, probe))
       if (!probe || !zone) return
       const r = zoneRect(zone)
       const thr = SNAP_PX / canvas.getZoom()
       const { halfH } = rotatedHalfSize(probe)
-      if (Math.abs(obj.left - r.cx) < thr) obj.set({ left: r.cx })
-      if (Math.abs(obj.top - halfH - r.y) < thr) obj.set({ top: r.y + halfH })
+      if (axes.x && Math.abs(obj.left - r.cx) < thr) obj.set({ left: r.cx })
+      if (axes.y && Math.abs(obj.top - halfH - r.y) < thr) obj.set({ top: r.y + halfH })
       obj.setCoords()
     }
 
-    const report = (obj: Tagged | undefined) => {
+    const report = (obj: Tagged | undefined, gesture = true) => {
       if (!obj?.printId) return
       const next = candidate(obj)
       if (!next) return
@@ -104,22 +108,46 @@ export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId
         piece: cb.current.piece,
         id: obj.printId,
         patch: { ...patch, zoneId: pickZone(cb.current.piece, next) },
-      })
+      }, { gesture })
     }
 
     const onTransform = (e: { target: FabricObject }) => report(e.target as Tagged)
     canvas.on('object:moving', (e) => {
-      snap(e.target as Tagged)
-      report(e.target as Tagged)
+      const obj = e.target as Tagged
+      const ev = e.e as MouseEvent
+      const start = e.transform?.original
+      const axes = { x: true, y: true }
+      // Shift — только по горизонтали или вертикали (по большему смещению от начала)
+      if (ev.shiftKey && start) {
+        if (Math.abs(obj.left - start.left) >= Math.abs(obj.top - start.top)) {
+          obj.set({ top: start.top })
+          axes.y = false
+        } else {
+          obj.set({ left: start.left })
+          axes.x = false
+        }
+        obj.setCoords()
+      }
+      // Ctrl (Cmd) — без привязки
+      if (!(ev.ctrlKey || ev.metaKey)) snap(obj, axes)
+      report(obj)
     })
     canvas.on('object:scaling', (e) => {
       scalingRef.current = true
       onTransform(e)
     })
-    canvas.on('object:rotating', onTransform)
+    canvas.on('object:rotating', (e) => {
+      // Shift — поворот шагами по 15°
+      if ((e.e as MouseEvent).shiftKey) {
+        e.target.set({ angle: Math.round(e.target.angle / 15) * 15 })
+        e.target.setCoords()
+      }
+      onTransform(e)
+    })
     canvas.on('object:modified', (e) => {
       scalingRef.current = false
       onTransform(e)
+      cb.current.onCommit()
     })
 
     // Зоны печати рисуем поверх выкройки и принтов: рамка, подпись, красная — если принт вылез.

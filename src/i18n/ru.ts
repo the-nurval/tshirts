@@ -1,6 +1,30 @@
 // Все тексты интерфейса. Новый язык — копия этого файла с тем же набором ключей.
 export const ru = {
   appTitle: 'Конструктор принтов',
+  undo: 'Отменить',
+  redo: 'Повторить',
+  close: 'Закрыть',
+  shortcutsTitle: 'Горячие клавиши',
+  keyUndo: 'Отменить действие',
+  keyRedo: 'Повторить отменённое',
+  keyCopyPaste: 'Копировать и вставить принт, в том числе на другую деталь (с теми же отступами)',
+  keyDuplicate: 'Дублировать принт',
+  keyDelete: 'Удалить принт',
+  keyNudge: 'Сдвинуть на 1 мм',
+  keyNudgeBig: 'Сдвинуть на 10 мм',
+  keyShiftDragKeys: 'Shift + перетаскивание',
+  keyShiftDrag: 'Двигать строго по горизонтали или вертикали',
+  keyShiftRotateKeys: 'Shift + поворот',
+  keyShiftRotate: 'Поворот шагами по 15°',
+  keyShiftScaleKeys: 'Shift + угол',
+  keyShiftScale: 'Изменить размер без сохранения пропорций',
+  keyAltScaleKeys: 'Alt + угол',
+  keyAltScale: 'Менять размер от центра',
+  keyNoSnapKeys: '{mod} + перетаскивание',
+  keyNoSnap: 'Без привязки к центру и верху зоны',
+  keyTab: 'Выбрать следующий / предыдущий принт',
+  keyEsc: 'Снять выделение',
+  keyHelp: 'Показать эту подсказку',
   garmentSection: 'Футболка',
   kindMen: 'Мужская',
   kindWomen: 'Женская',
@@ -80,6 +104,7 @@ export const ru = {
   effectNewPattern: 'Другой узор',
   loupe: 'Лупа: {mm} × {mm} мм из центра принта, как в файле печати',
   editorHint: 'Тяните принт; углы — размер, маркер сверху — поворот',
+  editorHintKeys: '. Горячие клавиши — «?»',
 } as const
 
 export type Dict = { [K in keyof typeof ru]: string }
