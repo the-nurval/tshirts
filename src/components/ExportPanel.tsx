@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { fmt, useT } from '../i18n'
-import { printablePieces, type Design, type PrintPieceId } from '../editor/design'
+import { pieceById, pieceReference, printablePieces, printOffsets, type Design, type PrintPieceId } from '../editor/design'
+import { makeZip } from '../editor/zip'
+import { printQuality } from '../editor/quality'
+import { activeGarment, garmentSlug } from '../config/garment'
 import { isPrintOk } from '../editor/zones'
 import { ExportTooLargeError, PX_PER_MM, downloadBlob, mmToExportPx, printBounds, renderPiecePng } from '../editor/exportPrints'
 import { mockupFileName } from '../editor/mockup'
@@ -31,7 +34,7 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
     try {
       await job()
     } catch (e) {
-      setError(e instanceof ExportTooLargeError ? fmt(t.exportTooLarge, { piece: pieceName(key as PrintPieceId) }) : String(e))
+      setError(e instanceof ExportTooLargeError ? fmt(t.exportTooLarge, { piece: pieceName(key as PrintPieceId) }) : e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(null)
     }
@@ -55,6 +58,75 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
         return
       }
       downloadBlob(blob, mockupFileName())
+    })
+
+  /** Текст «куда класть»: по каждому файлу — размер, положение на детали и принты внутри. */
+  const placementText = (files: { piece: PrintPieceId; name: string; widthMm: number; heightMm: number; widthPx: number; heightPx: number }[]) => {
+    const g = garmentFacts()
+    const mm = (v: number) => `${Math.round(v)} ${t.mm}`
+    const side = (v: number) => (Math.round(v) === 0 ? t.sheetCentred : fmt(t.sheetFromCentre, { mm: Math.abs(Math.round(v)), side: v < 0 ? t.toLeft : t.toRight }))
+    const lines = [
+      fmt(t.placeTitle, { garment: `${g.kind === 'men' ? t.kindMen : t.kindWomen} ${g.size} · ${g.fit === 'fitted' ? t.fitFitted : t.fitOversize}` }),
+      fmt(t.sheetFabric, { hex: fabricColor.toUpperCase() }),
+      new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }),
+      '',
+      t.placeIntro,
+      t.placeSides,
+    ]
+    for (const f of files) {
+      const piece = pieceById(f.piece)
+      const ref = pieceReference(piece)
+      const b = printBounds(design[f.piece])!
+      const fromRef = ref.kind === 'neck' ? t.sheetFromNeck : t.sheetFromSleeveTop
+      lines.push(
+        '',
+        `${pieceName(f.piece).toUpperCase()} — ${f.name}`,
+        fmt(t.placeFileSize, { w: Math.round(f.widthMm), h: Math.round(f.heightMm), pw: f.widthPx, ph: f.heightPx }),
+        fmt(t.placeWhere, { top: fmt(fromRef, { mm: Math.round(b.y - ref.topY) }), centre: side(b.x + b.w / 2 - ref.centreX) }),
+        t.placePrints,
+      )
+      design[f.piece].forEach((it, i) => {
+        const o = printOffsets(piece, it)
+        const q = printQuality(it)
+        const parts = [
+          `${mm(it.widthMm).replace(` ${t.mm}`, '')} × ${mm(it.heightMm)}`,
+          fmt(fromRef, { mm: Math.round(o.fromTopMm) }),
+          side(o.fromCentreMm),
+        ]
+        if (Math.round(it.angle) !== 0) parts.push(fmt(t.placeAngle, { deg: Math.round(it.angle) }))
+        if (it.effect) parts.push(fmt(t.placeEffect, { name: { halftone: t.effectHalftone, halftoneSoft: t.effectHalftoneSoft, grunge: t.effectGrunge }[it.effect.mode].toLowerCase() }))
+        if (q?.kind === 'raster') parts.push(fmt(t.placeQuality, { dpi: Math.round(q.dpi), level: { good: t.qualityGood, ok: t.qualityOk, poor: t.qualityPoor }[q.level] }))
+        if (q?.kind === 'vector') parts.push(t.placeVector)
+        if (!isPrintOk(it)) parts.push(t.placeOutOfZone)
+        lines.push(`  ${i + 1}. ${parts.join(', ')}`)
+      })
+    }
+    // BOM и CRLF — чтобы и старый Блокнот Windows открыл без «кракозябр»
+    return '\uFEFF' + lines.join('\r\n') + '\r\n'
+  }
+
+  const exportZip = () =>
+    run('zip', async () => {
+      const files: { name: string; data: Blob | string }[] = []
+      const rendered = []
+      for (const p of pieces) {
+        let file
+        try {
+          file = await renderPiecePng(p.id, design[p.id])
+        } catch (e) {
+          if (e instanceof ExportTooLargeError) throw new Error(fmt(t.exportTooLarge, { piece: pieceName(p.id) }))
+          throw e
+        }
+        if (!file) continue
+        files.push({ name: file.name, data: file.blob })
+        rendered.push({ piece: p.id, ...file })
+      }
+      const slug = garmentSlug(activeGarment())
+      files.push({ name: `placement_${slug}.txt`, data: placementText(rendered) })
+      const sheet = await renderMockupSheet(design, fabricColor, sheetText())
+      if (sheet) files.push({ name: mockupFileName(), data: sheet })
+      const zip = await makeZip(files)
+      downloadBlob(zip, mockupFileName().replace(/^mockup_/, 'order_').replace(/\.png$/, '.zip'))
     })
 
   const sheetText = (): SheetText => {
@@ -131,8 +203,12 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
                 )
               })}
             </ul>
+            <button type="button" className="button button-primary" disabled={busy !== null} onClick={exportZip}>
+              {busy === 'zip' ? t.exportBusy : t.exportZip}
+            </button>
+            <span className="field-hint">{t.exportZipHint}</span>
             {pieces.length > 1 && (
-              <button type="button" className="button button-primary" disabled={busy !== null} onClick={exportAll}>
+              <button type="button" className="button" disabled={busy !== null} onClick={exportAll}>
                 {busy === 'all' ? t.exportBusy : t.exportAll}
               </button>
             )}

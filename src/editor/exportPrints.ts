@@ -80,7 +80,7 @@ export async function setPngDpi(png: Blob, dpi: number): Promise<Blob> {
 }
 
 let crcTable: Uint32Array | null = null
-function crc32(data: Uint8Array) {
+export function crc32(data: Uint8Array) {
   if (!crcTable) {
     crcTable = new Uint32Array(256)
     for (let n = 0; n < 256; n++) {
