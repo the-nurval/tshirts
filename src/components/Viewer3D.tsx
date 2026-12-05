@@ -87,12 +87,17 @@ function Tshirt({ color, url }: { color: string; url: string }) {
 
   useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
 
-  return <primitive object={scene} position={[0, offsetY, 0]} />
+  return <primitive object={scene} name="tshirt" position={[0, offsetY, 0]} />
 }
 
+/** Угол обзора 3/4 — насколько разворачиваем футболку от фронтального вида. */
+const QUARTER = (35 * Math.PI) / 180
+/** Запас вокруг футболки в кадре листа мокапа. */
+const SHEET_MARGIN = 1.06
+
 /**
- * Регистрирует снимок для мокапа: один кадр рендерится в увеличенном разрешении (длинная сторона — longSidePx)
- * и сразу сохраняется в PNG. Фон прозрачный, мягкая тень под футболкой остаётся.
+ * Съёмка для листа мокапа. Камера обходит футболку по кругу, а ключевой свет и студийное окружение
+ * поворачиваются вместе с камерой — каждый вид освещён одинаково. Масштаб у всех видов общий.
  */
 function MockupCapture() {
   const gl = useThree((s) => s.gl)
@@ -100,18 +105,76 @@ function MockupCapture() {
   const camera = useThree((s) => s.camera)
   const size = useThree((s) => s.size)
   useEffect(() => {
-    mockup.capture = (longSidePx) => {
-      const prev = gl.getPixelRatio()
-      gl.setPixelRatio(longSidePx / Math.max(size.width, size.height))
-      gl.render(scene, camera)
-      // toBlob копирует кадр сразу, до того как браузер очистит буфер WebGL.
-      const result = new Promise<Blob | null>((resolve) => gl.domElement.toBlob(resolve, 'image/png'))
-      gl.setPixelRatio(prev)
-      gl.render(scene, camera)
-      return result
+    mockup.renderViews = (views, w, h) => {
+      const tshirt = scene.getObjectByName('tshirt')
+      const key = scene.getObjectByName('key-light')
+      if (!tshirt || !key) return []
+      tshirt.updateWorldMatrix(true, true)
+      const box = new THREE.Box3().setFromObject(tshirt)
+      // В кадр берём и мягкую тень на «полу» под футболкой
+      box.min.y = Math.min(box.min.y, FLOOR_Y - 0.04)
+      const centre = box.getCenter(new THREE.Vector3())
+      const dim = box.getSize(new THREE.Vector3())
+      // На какой стороне (x) какой рукав — чтобы развернуть футболку к нужному
+      const sideOf = (id: string) => {
+        let sign = id === 'sleeve_left' ? 1 : -1
+        tshirt.traverse((o) => {
+          const m = o as THREE.Mesh
+          if (m.isMesh && (m.material as THREE.Material).name === id) {
+            sign = Math.sign(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).x - centre.x) || sign
+          }
+        })
+        return sign
+      }
+      const angleOf = (v: (typeof views)[number]) => {
+        if (v.kind === 'front') return 0
+        if (v.kind === 'back') return Math.PI
+        const s = sideOf((v as { toward: string }).toward)
+        if (v.kind === 'side') return (s * Math.PI) / 2
+        if (v.kind === 'quarterFront') return s * QUARTER
+        return Math.PI - s * QUARTER
+      }
+
+      const cam = new THREE.PerspectiveCamera(30, w / h, 0.05, 20)
+      const tan = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))
+      const wide = Math.max(dim.x, dim.z)
+      const dist = SHEET_MARGIN * Math.max(dim.y / 2 / tan, wide / 2 / (tan * cam.aspect)) + Math.min(dim.x, dim.z) / 2
+      const lift = 0.04
+
+      const prevRatio = gl.getPixelRatio()
+      const keyPos = key.position.clone()
+      const envRot = scene.environmentRotation.clone()
+      const out: HTMLCanvasElement[] = []
+      gl.setPixelRatio(1)
+      gl.setSize(w, h, false)
+      try {
+        for (const v of views) {
+          const a = angleOf(v)
+          cam.position.set(centre.x + dist * Math.sin(a), centre.y + lift, centre.z + dist * Math.cos(a))
+          cam.lookAt(centre.x, centre.y, centre.z)
+          key.position.copy(keyPos).applyAxisAngle(new THREE.Vector3(0, 1, 0), a)
+          key.updateMatrixWorld()
+          scene.environmentRotation.set(0, a, 0)
+          gl.render(scene, cam)
+          // Копируем кадр сразу, пока браузер не очистил буфер WebGL.
+          const c = document.createElement('canvas')
+          c.width = w
+          c.height = h
+          c.getContext('2d')!.drawImage(gl.domElement, 0, 0)
+          out.push(c)
+        }
+      } finally {
+        key.position.copy(keyPos)
+        key.updateMatrixWorld()
+        scene.environmentRotation.copy(envRot)
+        gl.setPixelRatio(prevRatio)
+        gl.setSize(size.width, size.height, false)
+        gl.render(scene, camera)
+      }
+      return out
     }
     return () => {
-      mockup.capture = null
+      mockup.renderViews = null
     }
   }, [gl, scene, camera, size])
   return null
@@ -138,6 +201,7 @@ export function Viewer3D({ color, garmentId }: { color: string; garmentId: strin
       >
         <ambientLight intensity={0.15} />
         <directionalLight
+          name="key-light"
           position={[1.8, 2.0, 2.2]}
           intensity={1.6}
           castShadow

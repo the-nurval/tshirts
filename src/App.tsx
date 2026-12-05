@@ -281,7 +281,7 @@ export function App() {
           <h2 className="card-title">{t.fabricSection}</h2>
           <FabricColorControl value={fabricColor} onChange={setFabricColor} />
         </section>
-        <ExportPanel design={design} />
+        <ExportPanel design={design} fabricColor={fabricColor} />
       </aside>
       <section className="editor" aria-label={t.editorLabel}>
         <PieceTabs value={piece} onChange={changePiece} counts={counts} problems={problems} />

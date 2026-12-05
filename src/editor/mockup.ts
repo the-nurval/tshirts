@@ -1,8 +1,17 @@
 import { activeGarment, garmentSlug } from '../config/garment'
-/** Снимок текущего 3D-вида. Функцию регистрирует компонент внутри <Canvas> (см. Viewer3D). */
-export const mockup: { capture: ((longSidePx: number) => Promise<Blob | null>) | null } = { capture: null }
 
-export const MOCKUP_LONG_SIDE_PX = 2048
+/** Ракурс для листа мокапа. toward — к какому рукаву развернуть боковые и 3/4 виды. */
+export type MockupView =
+  | { kind: 'front' | 'back' }
+  | { kind: 'side' | 'quarterFront' | 'quarterBack'; toward: 'sleeve_left' | 'sleeve_right' }
+
+/**
+ * Съёмка 3D-модели с заданных ракурсов. Функцию регистрирует компонент внутри <Canvas> (см. Viewer3D):
+ * каждый вид рендерится в свой холст размером w×h с прозрачным фоном.
+ */
+export const mockup: {
+  renderViews: ((views: MockupView[], w: number, h: number) => HTMLCanvasElement[]) | null
+} = { renderViews: null }
 
 export function mockupFileName(date = new Date()) {
   const p = (n: number) => String(n).padStart(2, '0')
