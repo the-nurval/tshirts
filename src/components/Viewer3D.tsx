@@ -15,6 +15,8 @@ import { useT } from '../i18n'
 import { ClothSway, injectSway } from './clothSway'
 import { printTexture } from '../editor/printTextures'
 import { mockup } from '../editor/mockup'
+import type { Design } from '../editor/design'
+import { PrintDrag3D, type PrintDragHandlers } from './PrintDrag3D'
 
 // Модель: Y вверх, перед смотрит на +Z, линия плеча около y=0, низ около y=-0.67 м.
 /** Низ любой футболки ставим на одну высоту над «полом» — разные размеры стоят одинаково. */
@@ -189,7 +191,12 @@ function Loader() {
   )
 }
 
-export function Viewer3D({ color, garmentId }: { color: string; garmentId: string }) {
+export function Viewer3D({ color, garmentId, design, drag }: {
+  color: string
+  garmentId: string
+  design: Design
+  drag: PrintDragHandlers
+}) {
   const t = useT()
   return (
     <div className="viewer">
@@ -244,6 +251,7 @@ export function Viewer3D({ color, garmentId }: { color: string; garmentId: strin
         />
         <ClothSway />
         <MockupCapture />
+        <PrintDrag3D design={design} handlers={drag} />
       </Canvas>
       <div className="viewer-hint">{t.viewerHint}</div>
     </div>

@@ -311,7 +311,23 @@ export function App() {
         </div>
       </section>
       <main className="stage">
-        <Viewer3D color={fabricColor} garmentId={garmentId} />
+        <Viewer3D
+          color={fabricColor}
+          garmentId={garmentId}
+          design={design}
+          drag={{
+            onPick: (p, id) => {
+              setPiece(p)
+              setSelectedId(id)
+            },
+            onMove: (p, id, cx, cy) => {
+              const it = design[p].find((i) => i.id === id)
+              if (!it) return
+              dispatch({ type: 'update', piece: p, id, patch: { cx, cy, zoneId: pickZone(p, { ...it, cx, cy }) } }, { gesture: true })
+            },
+            onEnd: commit,
+          }}
+        />
       </main>
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
     </div>

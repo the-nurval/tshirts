@@ -40,7 +40,7 @@ export const ru = {
   fabricColorHex: 'HEX-код цвета',
   fabricColorInvalid: 'Формат: #RRGGBB',
   loadingModel: 'Загрузка модели…',
-  viewerHint: 'Вращайте мышью или пальцем',
+  viewerHint: 'Вращайте мышью или пальцем. Принт можно тянуть прямо на футболке',
   editorLabel: 'Выкройка',
   pieceFront: 'Перед',
   pieceBack: 'Спинка',
