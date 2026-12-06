@@ -60,11 +60,12 @@ BODY_PROFILES = {
     ),
 }
 PROFILE = dict(BODY_PROFILES["oversize"], scale=1.0)  # задаётся в main() по мерке
-SIM_FRAMES = 160
+SIM_FRAMES = int(os.environ.get("SIM_FRAMES", 160))
 SMOOTH_ITERS = int(os.environ.get("SMOOTH_ITERS", 30))   # сглаживание формы
 SHADE_ITERS = int(os.environ.get("SHADE_ITERS", 80))     # доп. сглаживание только для освещения
 SEAM_ITERS = int(os.environ.get("SEAM_ITERS", 120))        # доп. сглаживание полосы вдоль швов (заломы от сшивания)
-SEAM_RINGS = int(os.environ.get("SEAM_RINGS", 8))        # ширина этой полосы, рёбер сетки по обе стороны шва
+SEAM_RINGS = int(os.environ.get("SEAM_RINGS", 8))
+SEAM_TANGENT = os.environ.get("SEAM_TANGENT", "1") == "1"  # у швов сглаживать и вдоль поверхности        # ширина этой полосы, рёбер сетки по обе стороны шва
 
 PIECES = ["front", "back", "sleeve_left", "sleeve_right", "neck"]
 
@@ -327,7 +328,7 @@ def main():
 
     mod = cloth.modifiers.new("Cloth", "CLOTH")
     s = mod.settings
-    s.quality = 10
+    s.quality = int(os.environ.get("SIM_QUALITY", 10))
     s.mass = 0.15
     s.air_damping = 2.0
     s.tension_stiffness = 15
@@ -345,7 +346,9 @@ def main():
     cs = mod.collision_settings
     cs.distance_min = 0.004
     cs.collision_quality = 4
-    cs.use_self_collision = False
+    # самостолкновения: ткань у проймы не складывается «внахлёст» сама на себя
+    cs.use_self_collision = os.environ.get("SELF_COLLISION", "0") == "1"
+    cs.self_distance_min = 0.003
     mod.point_cache.frame_start = 1
     mod.point_cache.frame_end = SIM_FRAMES
     scene.frame_start, scene.frame_end = 1, SIM_FRAMES
@@ -567,12 +570,13 @@ def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=
             np.add.at(vn, tris[:, k], fn)
         return vn / np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12)
 
-    def step(co, k, n, move_boundary=True):
+    def step(co, k, n, move_boundary=True, tangent=False):
         acc = np.zeros_like(co)
         np.add.at(acc, src, co[dst])
         d = acc / np.maximum(deg, 1) - co
         # внутри поверхности двигаем только по нормали: ткань не «съезжает» и принт не искажается
-        d_n = n * np.sum(d * n, axis=1, keepdims=True)
+        # (у швов — и вдоль поверхности: там бывают нахлёсты ткани, их нормалью не расправить)
+        d_n = d if tangent else n * np.sum(d * n, axis=1, keepdims=True)
         d = np.where(boundary[:, None], d if move_boundary else 0.0, d_n)
         return co + k * d
 
@@ -597,7 +601,7 @@ def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=
         w = np.where(ring >= 0, 1 - ring / (SEAM_RINGS + 1), 0.0)[:, None] * (~boundary)[:, None]
         for _ in range(SEAM_ITERS):
             n = vertex_normals(co)
-            co = co + w * (step(step(co, lam, n), mu, n) - co)
+            co = co + w * (step(step(co, lam, n, tangent=SEAM_TANGENT), mu, n, tangent=SEAM_TANGENT) - co)
     for v, c in zip(verts, co):
         v.co = Vector(c)
     # Для освещения берём нормали ещё более гладкой копии: мелкая рябь не видна, а форма и
