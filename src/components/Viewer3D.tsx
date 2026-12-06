@@ -9,7 +9,8 @@ import {
   useGLTF,
 } from '@react-three/drei'
 import * as THREE from 'three'
-import { DEFAULT_GARMENT_ID, modelUrl } from '../config/garment'
+import { DEFAULT_GARMENT_ID, activeGarment, modelUrl } from '../config/garment'
+import { knitNormalFor } from './fabricNormal'
 import { useT } from '../i18n'
 import { ClothSway, injectSway } from './clothSway'
 import { printTexture, redrawTexturesNow, setHoverOnTextures, setZonesOnTextures } from '../editor/printTextures'
@@ -23,17 +24,24 @@ import { usePieceName } from './PieceTabs'
 const HEM_Y = -0.34
 const FLOOR_Y = -0.36
 
+/** Сила фактуры трикотажа (карта нормалей). */
+const KNIT_STRENGTH = 0.5
+
 function makeFabricMaterial(name: string): THREE.MeshPhysicalMaterial {
+  const piece = activeGarment().pieces.find((p) => p.id === name)
   const mat = new THREE.MeshPhysicalMaterial({
     name,
     color: '#ffffff',
-    roughness: 0.88,
+    roughness: 0.95,
     metalness: 0,
-    sheen: 0.6,
-    sheenRoughness: 0.8,
+    // Немного «бархатистого» отлива по краям, как у хлопка; сильный отлив делает белую ткань плоской
+    sheen: 0.35,
+    sheenRoughness: 0.75,
     sheenColor: new THREE.Color('#ffffff'),
     side: THREE.DoubleSide,
     map: printTexture(name),
+    normalMap: piece ? knitNormalFor(piece.widthMm, piece.heightMm) : null,
+    normalScale: new THREE.Vector2(KNIT_STRENGTH, KNIT_STRENGTH),
   })
   // Изнанка (видна через горловину и низ) чуть темнее, как на фото с невидимым манекеном.
   mat.onBeforeCompile = (shader) => {
@@ -50,7 +58,7 @@ function makeFabricMaterial(name: string): THREE.MeshPhysicalMaterial {
       )
       .replace(
         '#include <color_fragment>',
-        '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= 0.72;',
+        '#include <color_fragment>\n  if (!gl_FrontFacing) diffuseColor.rgb *= 0.85;',
       )
   }
   return mat
@@ -87,7 +95,14 @@ function Tshirt({ color, url }: { color: string; url: string }) {
     }
   }, [color, materials])
 
-  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
+  useEffect(
+    () => () =>
+      materials.forEach((m) => {
+        m.normalMap?.dispose()
+        m.dispose()
+      }),
+    [materials],
+  )
 
   return <primitive object={scene} name="tshirt" position={[0, offsetY, 0]} />
 }
@@ -252,13 +267,12 @@ export function Viewer3D({ color, garmentId, design, drag }: {
         shadows={{ type: THREE.PCFShadowMap }}
         dpr={[1, 2]}
         camera={{ position: [0, 0.1, 2.4], fov: 30, near: 0.05, far: 20 }}
-        gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping }}
+        gl={{ antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 0.98 }}
       >
-        <ambientLight intensity={0.15} />
         <directionalLight
           name="key-light"
-          position={[1.8, 2.0, 2.2]}
-          intensity={1.6}
+          position={[-1.6, 2.2, 2.0]}
+          intensity={1.5}
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-bias={-0.0004}
@@ -273,11 +287,12 @@ export function Viewer3D({ color, garmentId, design, drag }: {
         />
         {/* Студийный свет без внешних HDR-файлов: светящиеся панели вокруг модели. */}
         <Environment resolution={256}>
-          <Lightformer form="rect" intensity={1.6} position={[0, 1, 3]} scale={[4, 3, 1]} />
-          <Lightformer form="rect" intensity={2} position={[0, 3, 0]} scale={[4, 4, 1]} />
-          <Lightformer form="rect" intensity={1.5} position={[-3, 1, 1]} scale={[3, 3, 1]} />
-          <Lightformer form="rect" intensity={1.5} position={[3, 1, -1]} scale={[3, 3, 1]} />
-          <Lightformer form="rect" intensity={1.2} position={[0, 1, -3]} scale={[4, 3, 1]} />
+          {/* Свет неравномерный — слева сверху ярче, справа и снизу темнее: так на белой ткани виден объём */}
+          <Lightformer form="rect" intensity={1.1} position={[-1.5, 1.5, 3]} scale={[3, 3, 1]} />
+          <Lightformer form="rect" intensity={1.1} position={[0, 3, 0.5]} scale={[4, 4, 1]} />
+          <Lightformer form="rect" intensity={0.7} position={[-3, 1, 0]} scale={[3, 3, 1]} />
+          <Lightformer form="rect" intensity={0.45} position={[3, 0.5, 0.5]} scale={[3, 3, 1]} />
+          <Lightformer form="rect" intensity={0.5} position={[0, 1, -3]} scale={[4, 3, 1]} />
         </Environment>
 
         <Suspense fallback={<LoadingFlag onChange={setLoading} />}>
