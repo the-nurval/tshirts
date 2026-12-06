@@ -775,6 +775,43 @@ def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=
         d = np.where(boundary[:, None], d if move_boundary else 0.0, d_n)
         return co + k * d
 
+    # Расправляем подвороты: у швов край детали иногда ложится «внахлёст» (треугольники вывернуты).
+    # Двигаем только вершины вывернутых треугольников и соседей — узкая полоса у шва, принт не задевается.
+    # пары соседних треугольников (общее ребро)
+    ekey = {}
+    pairs_f = []
+    for fi, t in enumerate(tris):
+        for k in range(3):
+            e = (min(t[k], t[(k + 1) % 3]), max(t[k], t[(k + 1) % 3]))
+            if e in ekey:
+                pairs_f.append((ekey[e], fi))
+            else:
+                ekey[e] = fi
+    pairs_f = np.array(pairs_f)
+    fixed = 0
+    for it in range(400):
+        fn = np.cross(co[tris[:, 1]] - co[tris[:, 0]], co[tris[:, 2]] - co[tris[:, 0]])
+        fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+        sharp = np.einsum("ij,ij->i", fn[pairs_f[:, 0]], fn[pairs_f[:, 1]]) < 0.4  # излом круче ~65°
+        bad = np.zeros(len(tris), bool)
+        bad[pairs_f[sharp].ravel()] = True
+        if not bad.any():
+            break
+        if it == 0:
+            print(f"подвороты у швов: {int(bad.sum())} треугольников")
+        mask = np.zeros(len(verts), bool)
+        mask[tris[bad].ravel()] = True
+        grown = mask.copy()
+        grown[dst[mask[src]]] = True
+        acc = np.zeros_like(co)
+        np.add.at(acc, src, co[dst])
+        d = acc / np.maximum(deg, 1) - co
+        co = np.where((grown & ~boundary)[:, None], co + 0.5 * d, co)
+        fixed = it + 1
+    else:
+        print(f"подвороты: осталось {int(bad.sum())} треугольников")
+    if fixed:
+        print(f"подвороты расправлены за {fixed} шагов")
     for _ in range(iters):
         n = vertex_normals(co)
         co = step(step(co, lam, n), mu, n)
