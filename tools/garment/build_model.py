@@ -27,7 +27,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pattern as P  # noqa: E402
 
-SPACING = 12.0          # мм, шаг сетки ткани
+SPACING = float(os.environ.get("SPACING", 12.0))  # мм, шаг сетки ткани
 MM = 0.001
 Z0 = 0.02               # высота линии плеча выкройки (y=0) над основанием шеи манекена, м
 
