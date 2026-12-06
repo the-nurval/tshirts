@@ -40,7 +40,8 @@ BODY_PROFILES = {
                (-0.06, .195, .105), (-0.10, .20, .115), (-0.16, .185, .125), (-0.26, .175, .125),
                (-0.45, .155, .110), (-0.65, .165, .115), (-0.95, .165, .115)],
         interpolate=False, bust=None, ring_exp=2.6, sewing_force=6,
-        arm_angle=40, sleeve_axis=(0.186, -0.088), arm_joint=(0.17, -0.09),
+        # рука отведена на 60° от вертикали: при меньшем угле окат собирается гребнем у проймы
+        arm_angle=60, sleeve_axis=(0.186, -0.088), arm_joint=(0.17, -0.09),
         arm_radii=(0.05, 0.042), shoulder_r=0.055, wrap_b=0.15,
     ),
     "fitted": dict(
@@ -55,12 +56,12 @@ BODY_PROFILES = {
         interpolate=True,
         # грудь: выпуклость спереди (y < 0), м
         bust=dict(z=-0.19, x=0.085, amp=0.042, sz=0.07, sx=0.065),
-        arm_angle=36, sleeve_axis=(0.162, -0.07), arm_joint=(0.15, -0.076),
+        arm_angle=55, sleeve_axis=(0.162, -0.07), arm_joint=(0.15, -0.076),
         arm_radii=(0.04, 0.034), shoulder_r=0.043, wrap_b=0.12,
     ),
 }
 PROFILE = dict(BODY_PROFILES["oversize"], scale=1.0)  # задаётся в main() по мерке
-SIM_FRAMES = int(os.environ.get("SIM_FRAMES", 160))
+SIM_FRAMES = int(os.environ.get("SIM_FRAMES", 220))  # 160 мало: у женской XS не успевал сойтись шов под рукавом
 SMOOTH_ITERS = int(os.environ.get("SMOOTH_ITERS", 30))   # сглаживание формы
 SHADE_ITERS = int(os.environ.get("SHADE_ITERS", 80))     # доп. сглаживание только для освещения
 SEAM_ITERS = int(os.environ.get("SEAM_ITERS", 120))        # доп. сглаживание полосы вдоль швов (заломы от сшивания)
