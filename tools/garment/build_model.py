@@ -241,6 +241,8 @@ def main():
 
     PROFILE.clear()
     PROFILE.update(BODY_PROFILES[m["fit"]])
+    if os.environ.get("ARM_ANGLE"):
+        PROFILE["arm_angle"] = float(os.environ["ARM_ANGLE"])
     PROFILE["scale"] = m["chestHalf"] / PROFILE["ref_chest"]
     wrap = EllipseWrap(m["chestHalf"] / 2 * MM, PROFILE["wrap_b"] * PROFILE["scale"])
     sleeve_r_mm = m["sleeveBicepHalf"] * 2 / (2 * math.pi)
