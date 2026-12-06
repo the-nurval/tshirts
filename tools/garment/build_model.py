@@ -27,7 +27,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pattern as P  # noqa: E402
 
-SPACING = float(os.environ.get("SPACING", 12.0))  # мм, шаг сетки ткани
+SPACING = float(os.environ.get("SPACING", 8.0))  # мм, шаг сетки ткани (мельче — меньше острых заломов)
 MM = 0.001
 Z0 = 0.02               # высота линии плеча выкройки (y=0) над основанием шеи манекена, м
 
@@ -61,8 +61,10 @@ BODY_PROFILES = {
 }
 PROFILE = dict(BODY_PROFILES["oversize"], scale=1.0)  # задаётся в main() по мерке
 SIM_FRAMES = 160
-SMOOTH_ITERS = int(os.environ.get("SMOOTH_ITERS", 6))   # сглаживание формы
+SMOOTH_ITERS = int(os.environ.get("SMOOTH_ITERS", 30))   # сглаживание формы
 SHADE_ITERS = int(os.environ.get("SHADE_ITERS", 80))     # доп. сглаживание только для освещения
+SEAM_ITERS = int(os.environ.get("SEAM_ITERS", 120))        # доп. сглаживание полосы вдоль швов (заломы от сшивания)
+SEAM_RINGS = int(os.environ.get("SEAM_RINGS", 8))        # ширина этой полосы, рёбер сетки по обе стороны шва
 
 PIECES = ["front", "back", "sleeve_left", "sleeve_right", "neck"]
 
@@ -331,7 +333,8 @@ def main():
     s.tension_stiffness = 15
     s.compression_stiffness = 40
     s.shear_stiffness = 5
-    s.bending_stiffness = float(os.environ.get("BENDING", 20))
+    # плотный хлопок: жёсткость на изгиб высокая — складки крупные и мягкие, без мелкой ряби
+    s.bending_stiffness = float(os.environ.get("BENDING", 200))
     s.tension_damping = 5
     s.use_sewing_springs = True
     s.sewing_force_max = float(PROFILE["sewing_force"])
@@ -378,6 +381,7 @@ def main():
     # ---- финальный меш: сварка швов
     bpy.data.objects.remove(cloth)
     bm = bmesh.new()
+    seam_layer = bm.verts.layers.int.new("seam")  # слой заводим до вершин: новый слой делает старые ссылки недействительными
     bverts = [bm.verts.new(p) for p in sim]
     bm.verts.ensure_lookup_table()
     bm.verts.index_update()
@@ -420,6 +424,8 @@ def main():
             for i in members:
                 if i != root:
                     targetmap[bverts[i]] = bverts[root]
+    for v in set(targetmap.values()):
+        v[seam_layer] = 1
     bmesh.ops.weld_verts(bm, targetmap=targetmap)
     # единое направление граней по всей футболке (иначе на швах нормали гасят друг друга)
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
@@ -427,7 +433,7 @@ def main():
     centre = Vector(np.mean([v.co[:] for v in bm.verts], axis=0))
     if sum((f.calc_center_median() - centre).dot(f.normal) * f.calc_area() for f in bm.faces) < 0:
         bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
-    shade_normals = smooth_surface(bm)
+    shade_normals = smooth_surface(bm, seam_layer=seam_layer)
     shade_layer = bm.verts.layers.float_vector.new("shade_n")
     for v, n in zip(bm.verts, shade_normals):
         v[shade_layer] = Vector(n)
@@ -536,7 +542,7 @@ def main():
         render_previews(shirt, body, pc, preview_dir)
 
 
-def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=-0.53):
+def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=-0.53, seam_layer=None):
     """Сглаживание Таубина: убирает мелкие заломы и рябь, почти не уменьшая объём.
     Края (низ, манжеты, горловина) сглаживаются только вдоль самого края — он становится ровной линией."""
     verts = list(bm.verts)
@@ -573,6 +579,25 @@ def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=
     for _ in range(iters):
         n = vertex_normals(co)
         co = step(step(co, lam, n), mu, n)
+    if seam_layer is not None and SEAM_ITERS > 0:
+        # Полоса вокруг швов: вес 1 на шве, к краю полосы плавно спадает до 0 — без ступеньки на границе
+        ring = np.full(len(verts), -1)
+        front = [i for i, v in enumerate(verts) if v[seam_layer] and not v.is_boundary]
+        for i in front:
+            ring[i] = 0
+        nbr = [[idx[e.other_vert(v)] for e in v.link_edges] for v in verts]
+        for r in range(1, SEAM_RINGS + 1):
+            nxt = []
+            for i in front:
+                for j in nbr[i]:
+                    if ring[j] < 0:
+                        ring[j] = r
+                        nxt.append(j)
+            front = nxt
+        w = np.where(ring >= 0, 1 - ring / (SEAM_RINGS + 1), 0.0)[:, None] * (~boundary)[:, None]
+        for _ in range(SEAM_ITERS):
+            n = vertex_normals(co)
+            co = co + w * (step(step(co, lam, n), mu, n) - co)
     for v, c in zip(verts, co):
         v.co = Vector(c)
     # Для освещения берём нормали ещё более гладкой копии: мелкая рябь не видна, а форма и
