@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   Bounds,
   ContactShadows,
@@ -107,6 +107,28 @@ function Tshirt({ color, url }: { color: string; url: string }) {
   return <primitive object={scene} name="tshirt" position={[0, offsetY, 0]} />
 }
 
+/** Ключевой свет при взгляде спереди; при повороте камеры он поворачивается вместе с ней. */
+const KEY_POS = new THREE.Vector3(-1.6, 2.2, 2.0)
+const Y_AXIS = new THREE.Vector3(0, 1, 0)
+
+/**
+ * Свет «ходит» за камерой: с какой стороны ни смотреть, футболка освещена как спереди (слева сверху ярче),
+ * и спина не уходит в тень. Так же устроена съёмка мокапа.
+ */
+function LightFollow() {
+  const scene = useThree((s) => s.scene)
+  useFrame(({ camera, controls }) => {
+    const key = scene.getObjectByName('key-light')
+    if (!key) return
+    const target = (controls as unknown as { target?: THREE.Vector3 } | null)?.target
+    const a = Math.atan2(camera.position.x - (target?.x ?? 0), camera.position.z - (target?.z ?? 0))
+    key.position.copy(KEY_POS).applyAxisAngle(Y_AXIS, a)
+    key.updateMatrixWorld()
+    scene.environmentRotation.set(0, a, 0)
+  })
+  return null
+}
+
 /** Угол обзора 3/4 — насколько разворачиваем футболку от фронтального вида. */
 const QUARTER = (35 * Math.PI) / 180
 /** Запас вокруг футболки в кадре листа мокапа. */
@@ -171,7 +193,7 @@ function MockupCapture() {
           const a = angleOf(v)
           cam.position.set(centre.x + dist * Math.sin(a), centre.y + lift, centre.z + dist * Math.cos(a))
           cam.lookAt(centre.x, centre.y, centre.z)
-          key.position.copy(keyPos).applyAxisAngle(new THREE.Vector3(0, 1, 0), a)
+          key.position.copy(KEY_POS).applyAxisAngle(Y_AXIS, a)
           key.updateMatrixWorld()
           scene.environmentRotation.set(0, a, 0)
           gl.render(scene, cam)
@@ -271,7 +293,7 @@ export function Viewer3D({ color, garmentId, design, drag }: {
       >
         <directionalLight
           name="key-light"
-          position={[-1.6, 2.2, 2.0]}
+          position={KEY_POS.toArray()}
           intensity={1.5}
           castShadow
           shadow-mapSize={[2048, 2048]}
@@ -313,6 +335,7 @@ export function Viewer3D({ color, garmentId, design, drag }: {
           maxPolarAngle={Math.PI * 0.62}
         />
         <ClothSway />
+        <LightFollow />
         <MockupCapture />
         <PrintDrag3D design={design} handlers={dragHandlers} />
       </Canvas>

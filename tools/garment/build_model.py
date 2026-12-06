@@ -66,7 +66,9 @@ SMOOTH_ITERS = int(os.environ.get("SMOOTH_ITERS", 30))   # сглаживани�
 SHADE_ITERS = int(os.environ.get("SHADE_ITERS", 80))     # доп. сглаживание только для освещения
 SEAM_ITERS = int(os.environ.get("SEAM_ITERS", 120))        # доп. сглаживание полосы вдоль швов (заломы от сшивания)
 SEAM_RINGS = int(os.environ.get("SEAM_RINGS", 8))
-SEAM_TANGENT = os.environ.get("SEAM_TANGENT", "1") == "1"  # у швов сглаживать и вдоль поверхности        # ширина этой полосы, рёбер сетки по обе стороны шва
+SEAM_TANGENT = os.environ.get("SEAM_TANGENT", "1") == "1"  # у швов сглаживать и вдоль поверхности (растягивает принт у швов)
+JUNCTION_ITERS = int(os.environ.get("JUNCTION_ITERS", 0))  # узлы, где сходятся 3+ края (верх проймы, подмышка)
+JUNCTION_RINGS = int(os.environ.get("JUNCTION_RINGS", 5))        # ширина этой полосы, рёбер сетки по обе стороны шва
 
 PIECES = ["front", "back", "sleeve_left", "sleeve_right", "neck"]
 
@@ -376,6 +378,14 @@ def main():
     else:
         sim = np.load(cache)
     assert len(sim) == len(all_pos)
+    if os.environ.get("SYMMETRIZE", "0") == "1":
+        def init_pos(pid, x, y):
+            if pid == "front":
+                return np.array(wrap.place(x, y, back=False))
+            if pid == "back":
+                return np.array(wrap.place(x, y, back=True))
+            return np.array(place_sleeve(x, y, 1 if pid == "sleeve_left" else -1, sleeve_r_mm))
+        sim = symmetrize(sim, np.array(all_uvpat), vert_piece, all_faces, face_piece, init_pos)
 
     sew_gap = np.array([np.linalg.norm(sim[a] - sim[b]) for a, b in pairs])
     print(f"зазор швов после симуляции: среднее {sew_gap.mean()*1000:.1f} мм, макс {sew_gap.max()*1000:.1f} мм")
@@ -430,8 +440,10 @@ def main():
             for i in members:
                 if i != root:
                     targetmap[bverts[i]] = bverts[root]
-    for v in set(targetmap.values()):
-        v[seam_layer] = 1
+    for root, members in groups.items():
+        if len(members) > 1:
+            # 1 — шов, 2 — узел, где сходятся три и больше краёв деталей
+            bverts[root][seam_layer] = 2 if len(members) > 2 else 1
     bmesh.ops.weld_verts(bm, targetmap=targetmap)
     # единое направление граней по всей футболке (иначе на швах нормали гасят друг друга)
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
@@ -548,6 +560,86 @@ def main():
         render_previews(shirt, body, pc, preview_dir)
 
 
+def symmetrize(sim, uv, vert_piece, faces, face_piece, init_pos):
+    """Футболка симметрична, а симуляция — нет: одна сторона выходит глаже другой (залом у проймы и т. п.).
+    Берём более гладкую половину и зеркально переносим её на другую. Соответствие точек — по выкройке:
+    точка (x, y) детали ↔ (±x, y) той же детали (перёд, спинка) или парного рукава."""
+    n = len(sim)
+    vp = np.array(vert_piece)
+    faces = np.array(faces)
+    fp = np.array(face_piece)
+    # шероховатость: насколько точка отходит от среднего соседей
+    nb = [[] for _ in range(n)]
+    for f in faces:
+        for k in range(3):
+            nb[f[k]].append(f[(k + 1) % 3])
+            nb[f[(k + 1) % 3]].append(f[k])
+    lap = np.array([np.linalg.norm(sim[nb[i]].mean(0) - sim[i]) if nb[i] else 0.0 for i in range(n)])
+    rough = {sg: lap[(np.sign(sim[:, 0]) == sg) & (np.abs(sim[:, 0]) > 0.02)].sum() for sg in (1, -1)}
+    src = 1 if rough[1] <= rough[-1] else -1
+    print(f"симметрия: шероховатость +X {rough[1]:.3f}, -X {rough[-1]:.3f} → берём {'+X' if src > 0 else '-X'}")
+
+    partner = {"front": "front", "back": "back", "sleeve_left": "sleeve_right", "sleeve_right": "sleeve_left"}
+    flipx = np.array([-1.0, 1.0, 1.0])
+    # знак x у парной точки: подбираем по начальной раскладке (до симуляции)
+    sign = {}
+    for pid in partner:
+        i = int(np.argmax(np.where(vp == pid, np.abs(uv[:, 0]) + 0.1 * uv[:, 1], -1)))
+        x, y = uv[i]
+        p0 = init_pos(pid, x, y) * flipx
+        sign[pid] = min((1, -1), key=lambda sg: np.linalg.norm(init_pos(partner[pid], sg * x, y) - p0))
+
+    # поиск треугольника выкройки по сетке ячеек
+    cell = 20.0
+    grids = {}
+    for pid in partner:
+        tris = faces[fp == pid]
+        T = uv[tris]
+        g = {}
+        lo, hi = np.floor(T.min(1) / cell).astype(int), np.floor(T.max(1) / cell).astype(int)
+        for t in range(len(tris)):
+            for cx in range(lo[t, 0], hi[t, 0] + 1):
+                for cy in range(lo[t, 1], hi[t, 1] + 1):
+                    g.setdefault((cx, cy), []).append(t)
+        grids[pid] = (tris, T, g)
+
+    def sample(pid, q):
+        tris, T, g = grids[pid]
+        cand = g.get((int(np.floor(q[0] / cell)), int(np.floor(q[1] / cell))), [])
+        best, bw = None, None
+        for t in cand:
+            a, b, c = T[t]
+            m = np.array([b - a, c - a]).T
+            det = np.linalg.det(m)
+            if abs(det) < 1e-12:
+                continue
+            l1, l2 = np.linalg.solve(m, q - a)
+            w = np.array([1 - l1 - l2, l1, l2])
+            if best is None or w.min() > bw.min():
+                best, bw = t, w
+            if w.min() >= -1e-6:
+                break
+        if best is None:  # вне детали (погрешность на краю) — ближайшая точка
+            ids = np.where(vp == pid)[0]
+            return sim[ids[np.argmin(np.linalg.norm(uv[ids] - q, axis=1))]]
+        bw = np.clip(bw, 0, None)
+        bw /= bw.sum()
+        return (sim[tris[best]] * bw[:, None]).sum(0)
+
+    out = sim.copy()
+    for i in range(n):
+        pid = vp[i]
+        x, y = uv[i]
+        side = np.sign(init_pos(pid, x, y)[0])
+        if pid in ("front", "back") and abs(x) < 1e-6:
+            out[i, 0] = 0.0  # центральная линия
+            continue
+        if side == src:
+            continue
+        out[i] = sample(partner[pid], np.array([sign[pid] * x, y])) * flipx
+    return out
+
+
 def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=-0.53, seam_layer=None):
     """Сглаживание Таубина: убирает мелкие заломы и рябь, почти не уменьшая объём.
     Края (низ, манжеты, горловина) сглаживаются только вдоль самого края — он становится ровной линией."""
@@ -586,14 +678,15 @@ def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=
     for _ in range(iters):
         n = vertex_normals(co)
         co = step(step(co, lam, n), mu, n)
-    if seam_layer is not None and SEAM_ITERS > 0:
-        # Полоса вокруг швов: вес 1 на шве, к краю полосы плавно спадает до 0 — без ступеньки на границе
+    nbr = [[idx[e.other_vert(v)] for e in v.link_edges] for v in verts]
+
+    def band(min_level, rings):
+        """Вес полосы вокруг отмеченных точек: 1 на них, к краю плавно спадает до 0."""
         ring = np.full(len(verts), -1)
-        front = [i for i, v in enumerate(verts) if v[seam_layer] and not v.is_boundary]
+        front = [i for i, v in enumerate(verts) if v[seam_layer] >= min_level and not v.is_boundary]
         for i in front:
             ring[i] = 0
-        nbr = [[idx[e.other_vert(v)] for e in v.link_edges] for v in verts]
-        for r in range(1, SEAM_RINGS + 1):
+        for r in range(1, rings + 1):
             nxt = []
             for i in front:
                 for j in nbr[i]:
@@ -601,10 +694,19 @@ def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=
                         ring[j] = r
                         nxt.append(j)
             front = nxt
-        w = np.where(ring >= 0, 1 - ring / (SEAM_RINGS + 1), 0.0)[:, None] * (~boundary)[:, None]
+        return np.where(ring >= 0, 1 - ring / (rings + 1), 0.0)[:, None] * (~boundary)[:, None]
+
+    if seam_layer is not None and SEAM_ITERS > 0:
+        w = band(1, SEAM_RINGS)
         for _ in range(SEAM_ITERS):
             n = vertex_normals(co)
             co = co + w * (step(step(co, lam, n, tangent=SEAM_TANGENT), mu, n, tangent=SEAM_TANGENT) - co)
+    if seam_layer is not None and JUNCTION_ITERS > 0:
+        # В узлах швов ткань сминается «внахлёст» — расправляем и вдоль поверхности (пятно ~4 см, принтов там нет)
+        w = band(2, JUNCTION_RINGS)
+        for _ in range(JUNCTION_ITERS):
+            n = vertex_normals(co)
+            co = co + w * (step(step(co, lam, n, tangent=True), mu, n, tangent=True) - co)
     for v, c in zip(verts, co):
         v.co = Vector(c)
     # Для освещения берём нормали ещё более гладкой копии: мелкая рябь не видна, а форма и
