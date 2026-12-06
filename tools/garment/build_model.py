@@ -70,6 +70,15 @@ SEAM_TANGENT = os.environ.get("SEAM_TANGENT", "1") == "1"  # у швов сгл�
 JUNCTION_ITERS = int(os.environ.get("JUNCTION_ITERS", 0))  # узлы, где сходятся 3+ края (верх проймы, подмышка)
 JUNCTION_RINGS = int(os.environ.get("JUNCTION_RINGS", 5))        # ширина этой полосы, рёбер сетки по обе стороны шва
 
+# Тело-манекен из файла (npz: verts, faces, joint, arm_angle — см. tools/garment/bodies/README.md).
+# Без BODY — прежний манекен из колец и конусов.
+BODY = os.environ.get("BODY")
+SEW_EXTRA = float(os.environ.get("SEW_EXTRA", 0))      # шьём с рукой выше на столько градусов, потом опускаем
+POSE_FRAMES = (60, 130)                                  # кадры, за которые рука опускается до итогового угла
+SETTLE_FRAMES = int(os.environ.get("SETTLE_FRAMES", 0))  # «успокоение» в конце: растёт сопротивление воздуха
+CRINKLE_ITERS = int(os.environ.get("CRINKLE_ITERS", 0))  # точечное разглаживание мест с острыми заломами
+CRINKLE_RINGS = int(os.environ.get("CRINKLE_RINGS", 4))
+
 PIECES = ["front", "back", "sleeve_left", "sleeve_right", "neck"]
 
 
@@ -174,6 +183,74 @@ def superellipse_ring(z, a, b, n=48, e=2.6):
     return pts
 
 
+def smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def pose_body(V, joint, native, target):
+    """Поворот обеих рук вокруг плечевого сустава до угла target (от вертикали, градусы).
+    Вес поворота плавно растёт от бока туловища к руке — плечо и подмышка деформируются без изломов."""
+    out = V.copy()
+    jx, jz = joint
+    for sgn in (1, -1):
+        lat = sgn * (V[:, 0] - sgn * jx)
+        down = -(V[:, 2] - jz)
+        phi = np.degrees(np.arctan2(lat, down))
+        w = smoothstep(native / 2 - 12, native / 2 + 12, phi) * (1 - smoothstep(120, 170, phi))
+        w = np.where(V[:, 0] * sgn > 0, w, 0.0)
+        th = np.radians((target - native) * w)
+        l2 = lat * np.cos(th) + down * np.sin(th)
+        d2 = down * np.cos(th) - lat * np.sin(th)
+        m = w > 0
+        out[m, 0] = sgn * jx + sgn * l2[m]
+        out[m, 2] = jz - d2[m]
+    return out
+
+
+def build_body_mannequin(sew_angle, final_angle):
+    """Манекен из файла тела: масштаб по ширине как у старого манекена, руки — под углом шитья,
+    ключ формы final опускает их до итогового угла за кадры POSE_FRAMES."""
+    k = PROFILE["scale"]
+    d = np.load(BODY, allow_pickle=True)
+    V = d["verts"].astype(float) * np.array([k, k, 1.0])
+    jx, jz = float(d["joint"][0]) * k, float(d["joint"][1])
+    native = math.degrees(math.atan(k * math.tan(math.radians(float(d["arm_angle"])))))
+    faces = [list(map(int, f)) for f in d["faces"]]
+    me = bpy.data.meshes.new("Mannequin")
+    me.from_pydata(pose_body(V, (jx, jz), native, sew_angle).tolist(), [], faces)
+    me.update()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)  # нормали наружу — иначе столкновения тянут ткань внутрь
+    # тело открыто (обрезано у бёдер), recalc может развернуть всё внутрь — проверяем по туловищу
+    out = 0.0
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if abs(c.x) < 0.15 and -0.6 < c.z < -0.1:
+            out += Vector((c.x, c.y, 0)).dot(f.normal) * f.calc_area()
+    if out < 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("Mannequin", me)
+    bpy.context.scene.collection.objects.link(ob)
+    if abs(sew_angle - final_angle) > 1e-3:
+        ob.shape_key_add(name="Basis")
+        key = ob.shape_key_add(name="final")
+        key.data.foreach_set("co", pose_body(V, (jx, jz), native, final_angle).ravel())
+        key.value = 0.0
+        key.keyframe_insert("value", frame=POSE_FRAMES[0])
+        key.value = 1.0
+        key.keyframe_insert("value", frame=POSE_FRAMES[1])
+    ob.modifiers.new("Collision", "COLLISION")
+    ob.collision.thickness_outer = 0.004
+    ob.collision.damping = 0.5
+    ob.collision.cloth_friction = 8
+    print(f"тело {BODY}: сустав x {jx:.3f} z {jz:.3f}, рука {native:.0f}° → шитьё {sew_angle:.0f}° → {final_angle:.0f}°")
+    return ob
+
+
 def build_mannequin():
     pr, k = PROFILE, PROFILE["scale"]
     rings = [(z, a * k, b * k) for z, a, b in pr["rings"]]
@@ -247,6 +324,11 @@ def main():
     if os.environ.get("ARM_ANGLE"):
         PROFILE["arm_angle"] = float(os.environ["ARM_ANGLE"])
     PROFILE["scale"] = m["chestHalf"] / PROFILE["ref_chest"]
+    final_angle = PROFILE["arm_angle"]
+    if BODY:
+        bj = np.load(BODY, allow_pickle=True)["joint"]
+        PROFILE["arm_joint"] = PROFILE["sleeve_axis"] = (float(bj[0]), float(bj[1]))
+        PROFILE["arm_angle"] = final_angle + SEW_EXTRA  # рукава раскладываются под углом шитья
     wrap = EllipseWrap(m["chestHalf"] / 2 * MM, PROFILE["wrap_b"] * PROFILE["scale"])
     sleeve_r_mm = m["sleeveBicepHalf"] * 2 / (2 * math.pi)
 
@@ -329,7 +411,9 @@ def main():
                     poly.flip()
     me.update()
 
-    body = build_mannequin()
+    body = build_body_mannequin(PROFILE["arm_angle"], final_angle) if BODY else build_mannequin()
+    if not BODY and SEW_EXTRA:
+        raise SystemExit("SEW_EXTRA работает только с BODY")
 
     mod = cloth.modifiers.new("Cloth", "CLOTH")
     s = mod.settings
@@ -354,12 +438,20 @@ def main():
     # самостолкновения: ткань у проймы не складывается «внахлёст» сама на себя
     cs.use_self_collision = os.environ.get("SELF_COLLISION", "0") == "1"
     cs.self_distance_min = 0.003
+    if os.environ.get("DUMP_INIT"):  # отладка: сцена до симуляции
+        bpy.ops.wm.save_as_mainfile(filepath=os.environ["DUMP_INIT"])
+        raise SystemExit(0)
+    total_frames = SIM_FRAMES + SETTLE_FRAMES
+    if SETTLE_FRAMES:
+        s.keyframe_insert("air_damping", frame=SIM_FRAMES)
+        s.air_damping = 12.0
+        s.keyframe_insert("air_damping", frame=total_frames)
     mod.point_cache.frame_start = 1
-    mod.point_cache.frame_end = SIM_FRAMES
-    scene.frame_start, scene.frame_end = 1, SIM_FRAMES
+    mod.point_cache.frame_end = total_frames
+    scene.frame_start, scene.frame_end = 1, total_frames
 
     cache = os.environ.get("SIM_CACHE")  # для отладки: повторно использовать результат симуляции
-    frames = range(1, SIM_FRAMES + 1)
+    frames = range(1, total_frames + 1)
     if cache and Path(cache).exists():
         frames = []
     for f in frames:
@@ -367,9 +459,17 @@ def main():
         if f % 10 == 0:
             dgf = bpy.context.evaluated_depsgraph_get()
             co = np.array([v.co[:] for v in cloth.evaluated_get(dgf).data.vertices])
-            print(f"  кадр {f}/{SIM_FRAMES}: z {co[:, 2].min():.3f}..{co[:, 2].max():.3f}, "
+            print(f"  кадр {f}/{total_frames}: z {co[:, 2].min():.3f}..{co[:, 2].max():.3f}, "
                   f"x {co[:, 0].min():.3f}..{co[:, 0].max():.3f}, g={s.effector_weights.gravity:.2f}", flush=True)
 
+    if os.environ.get("DUMP_END"):  # отладка: сцена после симуляции (ткань + тело)
+        dg = bpy.context.evaluated_depsgraph_get()
+        for o in (cloth, body):
+            e = o.evaluated_get(dg)
+            me2 = bpy.data.meshes.new_from_object(e)
+            o2 = bpy.data.objects.new(o.name + "_end", me2)
+            scene.collection.objects.link(o2)
+        bpy.ops.wm.save_as_mainfile(filepath=os.environ["DUMP_END"])
     if frames:
         dg = bpy.context.evaluated_depsgraph_get()
         sim = np.array([v.co[:] for v in cloth.evaluated_get(dg).data.vertices])
@@ -701,6 +801,26 @@ def smooth_surface(bm, iters=SMOOTH_ITERS, shade_iters=SHADE_ITERS, lam=0.5, mu=
         for _ in range(SEAM_ITERS):
             n = vertex_normals(co)
             co = co + w * (step(step(co, lam, n, tangent=SEAM_TANGENT), mu, n, tangent=SEAM_TANGENT) - co)
+    if CRINKLE_ITERS > 0:
+        # Точечная доводка, как кистью Smooth: находим места с острыми заломами (соседние грани под углом)
+        # и разглаживаем только их, по нормали — раскрой и принт не сдвигаются.
+        fn = np.cross(co[tris[:, 1]] - co[tris[:, 0]], co[tris[:, 2]] - co[tris[:, 0]])
+        fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+        vn = vertex_normals(co)
+        dev = np.zeros(len(verts))
+        for k in range(3):
+            np.maximum.at(dev, tris[:, k], 1 - np.sum(fn * vn[tris[:, k]], axis=1))
+        mark = smoothstep(0.01, 0.04, dev)  # ~8°…16° между гранью и нормалью точки
+        level = mark.copy()
+        for r in range(CRINKLE_RINGS):  # расширяем пятно на несколько рядов с плавным спадом
+            grown = level.copy()
+            np.maximum.at(grown, src, level[dst] * (1 - 1 / (CRINKLE_RINGS + 1)))
+            level = grown
+        w = (level * (~boundary))[:, None]
+        print(f"доводка заломов: {int((mark > 0.5).sum())} точек, пятна {int((level > 0.05).sum())} точек")
+        for _ in range(CRINKLE_ITERS):
+            n = vertex_normals(co)
+            co = co + w * (step(step(co, lam, n), mu, n) - co)
     if seam_layer is not None and JUNCTION_ITERS > 0:
         # В узлах швов ткань сминается «внахлёст» — расправляем и вдоль поверхности (пятно ~4 см, принтов там нет)
         w = band(2, JUNCTION_RINGS)
