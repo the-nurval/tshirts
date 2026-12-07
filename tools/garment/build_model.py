@@ -81,6 +81,7 @@ BACK_FILL = os.environ.get("BACK_FILL", "0") == "1"  # заполнить про
 GIRTH_EASE = float(os.environ.get("GIRTH_EASE", 0))  # 0 — не подгонять; 0.96 — обхват тела (грудь, талия, бёдра) ≤ 96% изделия
 WRIST_R = float(os.environ.get("WRIST_R", 0.03))  # наибольший радиус «запястья» под манжетой свитшота, м
 HIP_EASE = float(os.environ.get("HIP_EASE", 0))  # запас у низа изделия (0 — как GIRTH_EASE): меньше — бёдра не держат низ, нет складки над ними
+BACK_FLAT = os.environ.get("BACK_FLAT", "0") == "1"  # спина по лопаткам, без выступающих ягодиц (женское тело)
 SETTLE_FRAMES = int(os.environ.get("SETTLE_FRAMES", 0))  # «успокоение» в конце: растёт сопротивление воздуха
 CRINKLE_ITERS = int(os.environ.get("CRINKLE_ITERS", 0))  # точечное разглаживание мест с острыми заломами
 CRINKLE_RINGS = int(os.environ.get("CRINKLE_RINGS", 4))
@@ -223,6 +224,19 @@ def pose_body(V, joint, native, target, weights=False):
     return (out, warm) if weights else out
 
 
+def flatten_back(V):
+    """Спина как у манекена-формы: ниже лопаток тело выступает назад не дальше лопаток (ягодицы «срезаны»).
+    Иначе низ облегающего изделия садится на ягодицы и над ними подворачивается складкой."""
+    blades = (V[:, 2] < -0.03) & (V[:, 2] > -0.25) & (np.abs(V[:, 0]) < 0.1)
+    cap = float(V[blades, 1].max())
+    below = smoothstep(-0.2, -0.3, V[:, 2])  # плавно — от лопаток к пояснице
+    over = np.maximum(V[:, 1] - cap, 0.0)
+    out = V.copy()
+    out[:, 1] -= over * below
+    print(f"спина выровнена по лопаткам: ягодицы срезаны до {over[below > 0.5].max() * 1000:.0f} мм")
+    return out
+
+
 def fill_back_hollow(V):
     """Заполнить прогиб поясницы: спина от лопаток до ягодиц — по выпуклой огибающей профиля.
     Иначе облегающая ткань провисает в прогиб и собирается складкой над ягодицами (как у манекена-формы)."""
@@ -336,6 +350,8 @@ def build_body_mannequin(sew_angle, final_angle, wrap, rib=None, girth=None):
     faces = [list(map(int, f)) for f in d["faces"]]
     if BACK_FILL:
         V = fill_back_hollow(V)
+    if BACK_FLAT:
+        V = flatten_back(V)
     if girth is not None:
         V = fit_girth(V, jx, jz, float(d["arm_angle"]), girth)
     if PROFILE.get("cut_hands"):
