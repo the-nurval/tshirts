@@ -481,7 +481,8 @@ def main():
     if sweat:
         L = m["hemRibLength"]
         rib_wrap = EllipseWrap(L / 4 * MM, wrap.b * (L / 4) / (m["chestHalf"] / 2))
-        cuff_r_mm = m["cuffLength"] / (2 * math.pi)
+        # манжета в начале — по ширине низа рукава (свободно вокруг «запястья»), шов стягивает её сам
+        cuff_r_mm = max(m["cuffLength"], 2 * m["sleeveOpeningHalf"]) / (2 * math.pi)
     for pid in piece_ids:
         counts = None
         if pid == "hem_rib":
@@ -508,7 +509,8 @@ def main():
                 yy = m["bodyLength"] + y
                 p = rib_wrap.place(x - L / 4, yy, back=False) if x <= L / 2 else rib_wrap.place(x - 3 * L / 4, yy, back=True)
             elif pid.startswith("cuff"):
-                p = place_sleeve(x - m["cuffLength"] / 2, m["sleeveLength"] + y,
+                cl = m["cuffLength"]  # растянута по кругу радиуса cuff_r_mm на полный оборот
+                p = place_sleeve((x - cl / 2) * (2 * math.pi * cuff_r_mm / cl), m["sleeveLength"] + y,
                                  1 if pid == "cuff_left" else -1, cuff_r_mm)
             else:
                 p = place_sleeve(x, y, 1 if pid == "sleeve_left" else -1, sleeve_r_mm)
@@ -1163,7 +1165,8 @@ def render_previews(shirt, body, pc, out_dir):
 
     colors = {"front": (0.95, 0.75, 0.75), "back": (0.75, 0.8, 0.95),
               "sleeve_left": (0.75, 0.92, 0.75), "sleeve_right": (0.95, 0.9, 0.65),
-              "neck": (0.85, 0.85, 0.85)}
+              "neck": (0.85, 0.85, 0.85), "hem_rib": (0.85, 0.85, 0.85),
+              "cuff_left": (0.85, 0.85, 0.85), "cuff_right": (0.85, 0.85, 0.85)}
     plain = {m.name: m.copy() for m in shirt.data.materials}
     for m in shirt.data.materials:
         info = pc[m.name]
