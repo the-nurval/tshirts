@@ -78,7 +78,7 @@ SEW_EXTRA = float(os.environ.get("SEW_EXTRA", 0))      # шьём с рукой 
 POSE_FRAMES = (60, 130)                                  # кадры, за которые рука опускается до итогового угла
 SHRINK_MIN = float(os.environ.get("SHRINK_MIN", 0.75))  # нижняя граница сужения тела в начале
 BACK_FILL = os.environ.get("BACK_FILL", "0") == "1"  # заполнить прогиб поясницы (женское тело)
-GIRTH_EASE = float(os.environ.get("GIRTH_EASE", 0))  # 0 — не подгонять; 0.96 — обхват тела ≤ 96% изделия
+GIRTH_EASE = float(os.environ.get("GIRTH_EASE", 0))  # 0 — не подгонять; 0.96 — обхват тела (грудь, талия, бёдра) ≤ 96% изделия
 WRIST_R = float(os.environ.get("WRIST_R", 0.03))  # радиус «запястья» под манжетой свитшота, м
 SETTLE_FRAMES = int(os.environ.get("SETTLE_FRAMES", 0))  # «успокоение» в конце: растёт сопротивление воздуха
 CRINKLE_ITERS = int(os.environ.get("CRINKLE_ITERS", 0))  # точечное разглаживание мест с острыми заломами
@@ -243,24 +243,30 @@ def fill_back_hollow(V):
 
 
 def slice_girth(P):
-    """Обхват среза (точки x, y): длина «звёздного» контура по 72 секторам вокруг центра."""
-    c = P.mean(0)
-    a = np.arctan2(P[:, 1] - c[1], P[:, 0] - c[0])
-    k = ((a + math.pi) / (2 * math.pi) * 72).astype(int) % 72
-    r = [P[k == i][np.argmax(np.linalg.norm(P[k == i] - c, axis=1))] for i in range(72) if (k == i).any()]
-    r = np.array(r)
-    return float(np.linalg.norm(np.roll(r, -1, 0) - r, axis=1).sum()), c
+    """Обхват среза (точки x, y) — длина выпуклой оболочки (ткань огибает тело, во впадины не заходит)."""
+    pts = sorted(map(tuple, np.round(P, 6)))
+
+    def half(seq):
+        h = []
+        for q in seq:
+            while len(h) >= 2 and (h[-1][0] - h[-2][0]) * (q[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (q[0] - h[-2][0]) <= 0:
+                h.pop()
+            h.append(q)
+        return h
+
+    hull = np.array(half(pts)[:-1] + half(pts[::-1])[:-1])
+    return float(np.linalg.norm(np.roll(hull, -1, 0) - hull, axis=1).sum()), P.mean(0)
 
 
 def fit_girth(V, jx, jz, angle, girth):
-    """Тело ниже талии не шире изделия: обхват бёдер ≤ GIRTH_EASE от обхвата изделия на этой высоте.
+    """Тело не шире изделия от подмышек вниз: обхват ≤ GIRTH_EASE от обхвата изделия на этой высоте.
     Иначе низ изделия садится на бёдра (ткань почти не тянется) и выше собирается складками."""
     zs, gz = girth
     _, warm = pose_body(V, (jx, jz), angle, angle, weights=True)
     torso = warm < 0.5
     f = np.ones(len(V))
     cx = np.zeros((len(V), 2))
-    heights = np.arange(zs[0], zs[-1] - 0.1, -0.01)
+    heights = np.arange(zs[0], zs[-1] - 0.011, -0.01)  # ниже низа изделия — ноги, их не трогаем
     fac, cen = [], []
     for z in heights:
         s = torso & (np.abs(V[:, 2] - z) < 0.006) & (np.abs(V[:, 0]) < 0.25)
@@ -273,7 +279,7 @@ def fit_girth(V, jx, jz, angle, girth):
     zi = -V[:, 2]
     f = np.interp(zi, -heights, fac)
     cx[:, 0] = np.interp(zi, -heights, cen[:, 0]); cx[:, 1] = np.interp(zi, -heights, cen[:, 1])
-    w = torso * smoothstep(zs[0] + 0.08, zs[0], V[:, 2])  # выше талии тело не трогаем, переход плавный
+    w = torso * smoothstep(zs[0] + 0.08, zs[0], V[:, 2])  # выше подмышек тело не трогаем, переход плавный
     k = 1 - (1 - f) * w
     out = V.copy()
     out[:, :2] = cx + (V[:, :2] - cx) * k[:, None]
@@ -628,7 +634,9 @@ def main():
     girth = None
     if BODY and GIRTH_EASE > 0:
         wz, hz = m.get("waistFromTop", m["bodyLength"] * 0.6) * MM, m["bodyLength"] * MM
-        girth = ([Z0 - wz, Z0 - hz - 0.05], [2 * m.get("waistHalf", m["chestHalf"]) * MM, 2 * m.get("hemHalf", m["chestHalf"]) * MM])
+        cz = m["armholeDepth"] * MM + 0.04  # грудь — чуть ниже подмышки (выше в срез попадают руки)
+        girth = ([Z0 - cz, Z0 - wz, Z0 - hz],
+                 [2 * m["chestHalf"] * MM, 2 * m.get("waistHalf", m["chestHalf"]) * MM, 2 * m.get("hemHalf", m["chestHalf"]) * MM])
     body = build_body_mannequin(PROFILE["arm_angle"], final_angle, wrap, rib, girth) if BODY else build_mannequin()
     if not BODY and SEW_EXTRA:
         raise SystemExit("SEW_EXTRA работает только с BODY")
