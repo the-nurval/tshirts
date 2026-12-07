@@ -284,7 +284,7 @@ def fit_girth(V, jx, jz, angle, girth):
 def straighten_forearms(V, jx, jz, angle):
     """Выпрямить руку в локте: у части тел предплечье согнуто вперёд, а длинный рукав раскладывается прямо
     по оси плеча — рука выходит из рукава у локтя и рукав закручивается. Предплечье поворачиваем вокруг локтя
-    так, чтобы оно продолжало плечо."""
+    так, чтобы оно шло по оси рукава."""
     _, warm = pose_body(V, (jx, jz), angle, angle, weights=True)
     out = V.copy()
     na = math.radians(angle)
@@ -302,7 +302,7 @@ def straighten_forearms(V, jx, jz, angle):
         c1, e, c2 = ring(0.12), ring(0.24), ring(0.38)
         if c1 is None or e is None or c2 is None:
             continue
-        u = (e - c1) / np.linalg.norm(e - c1)
+        u = a  # предплечье — точно по оси, по которой раскладывается рукав
         f = (c2 - e) / np.linalg.norm(c2 - e)
         ang = math.acos(float(np.clip(u @ f, -1, 1)))
         if ang < math.radians(5):
