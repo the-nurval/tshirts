@@ -21,13 +21,14 @@ export SPACING="${SPACING:-6}" SEW_EXTRA="${SEW_EXTRA:-15}" SETTLE_FRAMES="${SET
 export CRINKLE_ITERS="${CRINKLE_ITERS:-40}" SEAM_TANGENT="${SEAM_TANGENT:-0}"
 
 build_one() {
-  local name="$1" preview=() body="$BODY_MEN" glb="public/models/tshirt_$name.glb"
-  case "$name" in *women_*) body="$BODY_WOMEN";; esac
+  local name="$1" preview=() body="$BODY_MEN" glb="public/models/tshirt_$name.glb" girth=0
+  # женское тело шире изделия в бёдрах — ниже талии подгоняем его под обхват изделия (96%)
+  case "$name" in *women_*) body="$BODY_WOMEN"; girth="${GIRTH_EASE_WOMEN:-0.96}";; esac
   case "$name" in sweatshirt_*) glb="public/models/$name.glb";; esac
   # превью (сетка, отчёт о растяжении) — только для базовых размеров M
   case "$name" in *_m) preview=(--preview "docs/models/$name");; esac
   python3 tools/garment/pattern.py "tools/garment/measurements/$name.json" "src/config/garments/$name.json" > /dev/null
-  BODY="$body" "$BPY_PYTHON" tools/garment/build_model.py "tools/garment/measurements/$name.json" \
+  BODY="$body" GIRTH_EASE="$girth" "$BPY_PYTHON" tools/garment/build_model.py "tools/garment/measurements/$name.json" \
     "$glb" "${preview[@]}" > "${LOGDIR:-/tmp}/build_$name.log" 2>&1 \
     || { echo "ОШИБКА $name, лог: /tmp/build_$name.log"; return 1; }
   echo "$name: $(grep -E 'зазор швов' "${LOGDIR:-/tmp}/build_$name.log")"
