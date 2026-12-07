@@ -79,6 +79,7 @@ POSE_FRAMES = (60, 130)                                  # кадры, за ко
 SHRINK_MIN = float(os.environ.get("SHRINK_MIN", 0.75))  # нижняя граница сужения тела в начале
 BACK_FILL = os.environ.get("BACK_FILL", "0") == "1"  # заполнить прогиб поясницы (женское тело)
 GIRTH_EASE = float(os.environ.get("GIRTH_EASE", 0))  # 0 — не подгонять; 0.96 — обхват тела ≤ 96% изделия
+WRIST_R = float(os.environ.get("WRIST_R", 0.03))  # радиус «запястья» под манжетой свитшота, м
 SETTLE_FRAMES = int(os.environ.get("SETTLE_FRAMES", 0))  # «успокоение» в конце: растёт сопротивление воздуха
 CRINKLE_ITERS = int(os.environ.get("CRINKLE_ITERS", 0))  # точечное разглаживание мест с острыми заломами
 CRINKLE_RINGS = int(os.environ.get("CRINKLE_RINGS", 4))
@@ -320,7 +321,7 @@ def build_body_mannequin(sew_angle, final_angle, wrap, rib=None, girth=None):
             t = (V - np.array([sgn * jx, 0, jz])) @ a
             keep &= ~((t > 0.42) & (V[:, 0] * sgn > 0) & (warm > 0.5))
         faces = [f for f in faces if keep[f].all()]
-        # вместо кисти — тонкий стержень по оси предплечья: на нём держится и собирается манжета
+        # вместо кисти — стержень толщиной с запястье по оси предплечья: на нём держится и собирается манжета
         extra, base = [], len(V)
         for sgn in (1, -1):
             a = np.array([sgn * math.sin(math.radians(native)), 0, -math.cos(math.radians(native))])
@@ -328,7 +329,7 @@ def build_body_mannequin(sew_angle, final_angle, wrap, rib=None, girth=None):
             ring = (np.abs(t - 0.40) < 0.015) & (V[:, 0] * sgn > 0) & (warm > 0.5)
             c0 = V[ring].mean(0)
             u = np.cross(a, [0, 1, 0]); u /= np.linalg.norm(u); w = np.cross(a, u)
-            nseg, nring, r = 12, 8, 0.024
+            nseg, nring, r = 16, 8, WRIST_R
             start = base + len(extra)
             for k in range(nring):
                 c = c0 + a * (0.25 * k / (nring - 1))
