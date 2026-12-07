@@ -13,12 +13,20 @@ if [ $# -gt 0 ]; then NAMES=("$@"); else
   NAMES=(); for f in tools/garment/measurements/*.json; do NAMES+=("$(basename "$f" .json)"); done
 fi
 
+# Тела-манекены (см. tools/garment/bodies/README.md). Мужские модели на сайте собраны на аватаре CLO
+# из купленного файла — он не в репозитории (лицензия), путь задаётся BODY_MEN; без него — тело MakeHuman.
+BODY_MEN="${BODY_MEN:-tools/garment/bodies/mh_men.npz}"
+BODY_WOMEN="${BODY_WOMEN:-tools/garment/bodies/mh_women.npz}"
+export SPACING="${SPACING:-6}" SEW_EXTRA="${SEW_EXTRA:-15}" SETTLE_FRAMES="${SETTLE_FRAMES:-60}"
+export CRINKLE_ITERS="${CRINKLE_ITERS:-40}" SEAM_TANGENT="${SEAM_TANGENT:-0}"
+
 build_one() {
-  local name="$1" preview=()
+  local name="$1" preview=() body="$BODY_WOMEN"
+  case "$name" in men_*) body="$BODY_MEN";; esac
   # превью (сетка, отчёт о растяжении) — только для базовых размеров M
   case "$name" in *_m) preview=(--preview "docs/models/$name");; esac
   python3 tools/garment/pattern.py "tools/garment/measurements/$name.json" "src/config/garments/$name.json" > /dev/null
-  "$BPY_PYTHON" tools/garment/build_model.py "tools/garment/measurements/$name.json" \
+  BODY="$body" "$BPY_PYTHON" tools/garment/build_model.py "tools/garment/measurements/$name.json" \
     "public/models/tshirt_$name.glb" "${preview[@]}" > "${LOGDIR:-/tmp}/build_$name.log" 2>&1 \
     || { echo "ОШИБКА $name, лог: /tmp/build_$name.log"; return 1; }
   echo "$name: $(grep -E 'зазор швов' "${LOGDIR:-/tmp}/build_$name.log")"
