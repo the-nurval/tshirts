@@ -79,7 +79,7 @@ POSE_FRAMES = (60, 130)                                  # кадры, за ко
 SHRINK_MIN = float(os.environ.get("SHRINK_MIN", 0.75))  # нижняя граница сужения тела в начале
 BACK_FILL = os.environ.get("BACK_FILL", "0") == "1"  # заполнить прогиб поясницы (женское тело)
 GIRTH_EASE = float(os.environ.get("GIRTH_EASE", 0))  # 0 — не подгонять; 0.96 — обхват тела (грудь, талия, бёдра) ≤ 96% изделия
-WRIST_R = float(os.environ.get("WRIST_R", 0.03))  # радиус «запястья» под манжетой свитшота, м
+WRIST_R = float(os.environ.get("WRIST_R", 0.03))  # наибольший радиус «запястья» под манжетой свитшота, м
 HIP_EASE = float(os.environ.get("HIP_EASE", 0))  # запас у низа изделия (0 — как GIRTH_EASE): меньше — бёдра не держат низ, нет складки над ними
 SETTLE_FRAMES = int(os.environ.get("SETTLE_FRAMES", 0))  # «успокоение» в конце: растёт сопротивление воздуха
 CRINKLE_ITERS = int(os.environ.get("CRINKLE_ITERS", 0))  # точечное разглаживание мест с острыми заломами
@@ -377,7 +377,7 @@ def build_body_mannequin(sew_angle, final_angle, wrap, rib=None, girth=None):
                 c = c0 + a * (0.25 * k / (nring - 1))
                 for j in range(nseg):
                     th = 2 * math.pi * j / nseg
-                    extra.append(c + WRIST_R * (math.cos(th) * u + math.sin(th) * w))
+                    extra.append(c + PROFILE["wrist_r"] * (math.cos(th) * u + math.sin(th) * w))
             for k in range(nring - 1):
                 for j in range(nseg):
                     i0 = start + k * nseg + j
@@ -497,6 +497,8 @@ def main():
     ref = product["ref_chest"][m["fit"]] if product["ref_chest"] else PROFILE["ref_chest"]
     PROFILE["scale"] = m["chestHalf"] / ref
     PROFILE["cut_hands"] = P.is_sweatshirt(m)
+    if PROFILE["cut_hands"]:  # запястье чуть тоньше манжеты (90% обхвата), иначе манжета натянута и соскальзывает
+        PROFILE["wrist_r"] = min(WRIST_R, m["cuffLength"] * MM * 0.9 / (2 * math.pi))
     final_angle = PROFILE["arm_angle"]
     if BODY:
         bj = np.load(BODY, allow_pickle=True)["joint"]
