@@ -49,6 +49,23 @@ export function garmentId(product: GarmentProduct, kind: GarmentKind, size: Garm
   return product === 'tshirt' ? base : `${product}_${base}`
 }
 
+/**
+ * Ближайшее собранное изделие: если такого сочетания нет (например, женского свитшота),
+ * берём тот же вид изделия с другим кроем, размер — тот же или M.
+ */
+export function resolveGarmentId(product: GarmentProduct, kind: GarmentKind, size: GarmentSize) {
+  const pool = garmentIndex.filter((g) => g.product === product)
+  const sameKind = pool.filter((g) => g.kind === kind)
+  const kinds = sameKind.length ? sameKind : pool.filter((g) => g.kind === pool[0]?.kind)
+  const hit = kinds.find((g) => g.size === size) ?? kinds.find((g) => g.size === 'M') ?? kinds[0]
+  return hit ? hit.id : garmentId(product, kind, size)
+}
+
+/** Крои (мужской/женский), собранные для этого изделия */
+export function availableKinds(product: GarmentProduct): GarmentKind[] {
+  return (['men', 'women'] as const).filter((k) => garmentIndex.some((g) => g.product === product && g.kind === k))
+}
+
 /** Изделия, для которых есть собранные модели */
 export function availableProducts(): GarmentProduct[] {
   return (['tshirt', 'sweatshirt'] as const).filter((p) => garmentIndex.some((g) => g.product === p))

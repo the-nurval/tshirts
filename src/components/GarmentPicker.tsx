@@ -1,8 +1,6 @@
 import { fmt, useT } from '../i18n'
-import { availableProducts, garmentEntry, garmentIndex, type GarmentKind, type GarmentProduct, type GarmentSize } from '../config/garment'
+import { availableKinds, availableProducts, garmentEntry, garmentIndex, type GarmentKind, type GarmentProduct, type GarmentSize } from '../config/garment'
 import { kindName as kindLabel, productName } from '../editor/garmentLabel'
-
-const KINDS: GarmentKind[] = ['men', 'women']
 
 export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale, onDismissScale }: {
   currentId: string
@@ -17,6 +15,7 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
   const cur = garmentEntry(currentId)
   const sizes = garmentIndex.filter((g) => g.kind === cur.kind && g.product === cur.product)
   const products = availableProducts()
+  const kinds = availableKinds(cur.product)
   const kindName = (k: GarmentKind, p: GarmentProduct = cur.product) => kindLabel(t, k, p)
   const fitName = (f: string) => (f === 'fitted' ? t.fitFitted : t.fitOversize)
   const from = scaleFrom ? garmentEntry(scaleFrom) : null
@@ -42,7 +41,7 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
         </div>
       )}
       <div className="chips" role="group" aria-label={t.garmentSection}>
-        {KINDS.map((kind) => (
+        {kinds.map((kind) => (
           <button
             key={kind}
             type="button"

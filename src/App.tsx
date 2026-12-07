@@ -12,7 +12,7 @@ import {
   DEFAULT_GARMENT_ID,
   activeGarment,
   garmentEntry,
-  garmentId as makeGarmentId,
+  resolveGarmentId,
   loadGarment,
   setActiveGarment,
   type GarmentKind,
@@ -81,7 +81,7 @@ export function App() {
   const hasPrints = Object.values(design).some((list) => list.length > 0)
 
   const changeGarment = async (product: GarmentProduct, kind: GarmentKind, size: GarmentSize) => {
-    const id = makeGarmentId(product, kind, size)
+    const id = resolveGarmentId(product, kind, size)
     if (id === garmentId) return
     setGarmentLoading(true)
     try {
