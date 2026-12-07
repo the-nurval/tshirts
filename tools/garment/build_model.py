@@ -78,6 +78,7 @@ SEW_EXTRA = float(os.environ.get("SEW_EXTRA", 0))      # шьём с рукой 
 POSE_FRAMES = (60, 130)                                  # кадры, за которые рука опускается до итогового угла
 SHRINK_MIN = float(os.environ.get("SHRINK_MIN", 0.75))  # нижняя граница сужения тела в начале
 BACK_FILL = os.environ.get("BACK_FILL", "0") == "1"  # заполнить прогиб поясницы (женское тело)
+GIRTH_EASE = float(os.environ.get("GIRTH_EASE", 0))  # 0 — не подгонять; 0.96 — обхват тела ≤ 96% изделия
 SETTLE_FRAMES = int(os.environ.get("SETTLE_FRAMES", 0))  # «успокоение» в конце: растёт сопротивление воздуха
 CRINKLE_ITERS = int(os.environ.get("CRINKLE_ITERS", 0))  # точечное разглаживание мест с острыми заломами
 CRINKLE_RINGS = int(os.environ.get("CRINKLE_RINGS", 4))
@@ -240,7 +241,46 @@ def fill_back_hollow(V):
     return out
 
 
-def build_body_mannequin(sew_angle, final_angle, wrap, rib=None):
+def slice_girth(P):
+    """Обхват среза (точки x, y): длина «звёздного» контура по 72 секторам вокруг центра."""
+    c = P.mean(0)
+    a = np.arctan2(P[:, 1] - c[1], P[:, 0] - c[0])
+    k = ((a + math.pi) / (2 * math.pi) * 72).astype(int) % 72
+    r = [P[k == i][np.argmax(np.linalg.norm(P[k == i] - c, axis=1))] for i in range(72) if (k == i).any()]
+    r = np.array(r)
+    return float(np.linalg.norm(np.roll(r, -1, 0) - r, axis=1).sum()), c
+
+
+def fit_girth(V, jx, jz, angle, girth):
+    """Тело ниже талии не шире изделия: обхват бёдер ≤ GIRTH_EASE от обхвата изделия на этой высоте.
+    Иначе низ изделия садится на бёдра (ткань почти не тянется) и выше собирается складками."""
+    zs, gz = girth
+    _, warm = pose_body(V, (jx, jz), angle, angle, weights=True)
+    torso = warm < 0.5
+    f = np.ones(len(V))
+    cx = np.zeros((len(V), 2))
+    heights = np.arange(zs[0], zs[-1] - 0.1, -0.01)
+    fac, cen = [], []
+    for z in heights:
+        s = torso & (np.abs(V[:, 2] - z) < 0.006) & (np.abs(V[:, 0]) < 0.25)
+        if s.sum() < 12:
+            fac.append(1.0); cen.append((0.0, 0.0)); continue
+        g, c = slice_girth(V[s, :2])
+        target = np.interp(-z, -np.asarray(zs), np.asarray(gz)) * GIRTH_EASE
+        fac.append(min(1.0, target / g)); cen.append(c)
+    fac, cen = np.array(fac), np.array(cen)
+    zi = -V[:, 2]
+    f = np.interp(zi, -heights, fac)
+    cx[:, 0] = np.interp(zi, -heights, cen[:, 0]); cx[:, 1] = np.interp(zi, -heights, cen[:, 1])
+    w = torso * smoothstep(zs[0] + 0.08, zs[0], V[:, 2])  # выше талии тело не трогаем, переход плавный
+    k = 1 - (1 - f) * w
+    out = V.copy()
+    out[:, :2] = cx + (V[:, :2] - cx) * k[:, None]
+    print(f"тело подогнано по обхвату к изделию: сужение до {fac.min():.2f}")
+    return out
+
+
+def build_body_mannequin(sew_angle, final_angle, wrap, rib=None, girth=None):
     """Манекен из файла тела: масштаб по ширине как у старого манекена, руки — под углом шитья,
     ключ формы final опускает их до итогового угла за кадры POSE_FRAMES."""
     k = PROFILE["scale"]
@@ -251,6 +291,8 @@ def build_body_mannequin(sew_angle, final_angle, wrap, rib=None):
     faces = [list(map(int, f)) for f in d["faces"]]
     if BACK_FILL:
         V = fill_back_hollow(V)
+    if girth is not None:
+        V = fit_girth(V, jx, jz, float(d["arm_angle"]), girth)
     me = bpy.data.meshes.new("Mannequin")
     sew, warm = pose_body(V, (jx, jz), native, sew_angle, weights=True)
     # Приталенная одежда почти впритык: в начальной раскладке тело (грудь, бёдра) торчало бы сквозь ткань,
@@ -558,7 +600,11 @@ def main():
     rib = None
     if sweat:
         rib = (rib_wrap, Z0 - m["bodyLength"] * MM, Z0 - (m["bodyLength"] + m["hemRibHeight"]) * MM)
-    body = build_body_mannequin(PROFILE["arm_angle"], final_angle, wrap, rib) if BODY else build_mannequin()
+    girth = None
+    if BODY and GIRTH_EASE > 0:
+        wz, hz = m.get("waistFromTop", m["bodyLength"] * 0.6) * MM, m["bodyLength"] * MM
+        girth = ([Z0 - wz, Z0 - hz - 0.05], [2 * m.get("waistHalf", m["chestHalf"]) * MM, 2 * m.get("hemHalf", m["chestHalf"]) * MM])
+    body = build_body_mannequin(PROFILE["arm_angle"], final_angle, wrap, rib, girth) if BODY else build_mannequin()
     if not BODY and SEW_EXTRA:
         raise SystemExit("SEW_EXTRA работает только с BODY")
 
