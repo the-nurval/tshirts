@@ -282,7 +282,7 @@ def build_body_mannequin(sew_angle, final_angle, wrap, rib=None):
     ob.modifiers.new("Collision", "COLLISION")
     ob.collision.thickness_outer = 0.004
     ob.collision.damping = 0.5
-    ob.collision.cloth_friction = 8
+    ob.collision.cloth_friction = float(os.environ.get("BODY_FRICTION", 8))
     print(f"тело {BODY}: сустав x {jx:.3f} z {jz:.3f}, рука {native:.0f}° → шитьё {sew_angle:.0f}° → {final_angle:.0f}°")
     return ob
 
@@ -367,6 +367,8 @@ def main():
     if BODY:
         bj = np.load(BODY, allow_pickle=True)["joint"]
         PROFILE["arm_joint"] = PROFILE["sleeve_axis"] = (float(bj[0]), float(bj[1]))
+        if os.environ.get("SLEEVE_AXIS"):  # отладка: где раскладывать рукав (x, z), м
+            PROFILE["sleeve_axis"] = tuple(map(float, os.environ["SLEEVE_AXIS"].split(",")))
         PROFILE["arm_angle"] = final_angle + SEW_EXTRA  # рукава раскладываются под углом шитья
     wrap = EllipseWrap(m["chestHalf"] / 2 * MM, PROFILE["wrap_b"] * PROFILE["scale"])
     sleeve_r_mm = m["sleeveBicepHalf"] * 2 / (2 * math.pi)
