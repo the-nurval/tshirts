@@ -330,7 +330,7 @@ export function Viewer3D({ color, garmentId, design, drag }: {
           enableDamping
           dampingFactor={0.08}
           minDistance={0.8}
-          maxDistance={4}
+          maxDistance={6}
           minPolarAngle={Math.PI * 0.15}
           maxPolarAngle={Math.PI * 0.62}
         />
