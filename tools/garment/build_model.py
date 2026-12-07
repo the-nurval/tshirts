@@ -254,6 +254,30 @@ def build_body_mannequin(sew_angle, final_angle, wrap, rib=None):
             t = (V - np.array([sgn * jx, 0, jz])) @ a
             keep &= ~((t > 0.42) & (V[:, 0] * sgn > 0) & (warm > 0.5))
         faces = [f for f in faces if keep[f].all()]
+        # вместо кисти — тонкий стержень по оси предплечья: на нём держится и собирается манжета
+        extra, base = [], len(V)
+        for sgn in (1, -1):
+            a = np.array([sgn * math.sin(math.radians(native)), 0, -math.cos(math.radians(native))])
+            t = (V - np.array([sgn * jx, 0, jz])) @ a
+            ring = (np.abs(t - 0.40) < 0.015) & (V[:, 0] * sgn > 0) & (warm > 0.5)
+            c0 = V[ring].mean(0)
+            u = np.cross(a, [0, 1, 0]); u /= np.linalg.norm(u); w = np.cross(a, u)
+            nseg, nring, r = 12, 8, 0.024
+            start = base + len(extra)
+            for k in range(nring):
+                c = c0 + a * (0.25 * k / (nring - 1))
+                for j in range(nseg):
+                    th = 2 * math.pi * j / nseg
+                    extra.append(c + r * (math.cos(th) * u + math.sin(th) * w))
+            for k in range(nring - 1):
+                for j in range(nseg):
+                    i0 = start + k * nseg + j
+                    i1 = start + k * nseg + (j + 1) % nseg
+                    faces.append([i0, i1, i1 + nseg, i0 + nseg])
+            faces.append([start + (nring - 1) * nseg + j for j in range(nseg)])
+        V = np.vstack([V, np.array(extra)])
+        sew2, warm2 = pose_body(V, (jx, jz), native, sew_angle, weights=True)
+        sew = np.vstack([sew, sew2[base:]])  # к суженному телу добавляем стержни (они на руке — не сужаются)
     me.from_pydata(sew.tolist(), [], faces)
     me.update()
     bm = bmesh.new()
