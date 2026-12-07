@@ -281,6 +281,42 @@ def fit_girth(V, jx, jz, angle, girth):
     return out
 
 
+def straighten_forearms(V, jx, jz, angle):
+    """Выпрямить руку в локте: у части тел предплечье согнуто вперёд, а длинный рукав раскладывается прямо
+    по оси плеча — рука выходит из рукава у локтя и рукав закручивается. Предплечье поворачиваем вокруг локтя
+    так, чтобы оно продолжало плечо."""
+    _, warm = pose_body(V, (jx, jz), angle, angle, weights=True)
+    out = V.copy()
+    na = math.radians(angle)
+    for sgn in (1, -1):
+        a = np.array([sgn * math.sin(na), 0, -math.cos(na)])
+        j = np.array([sgn * jx, 0, jz])
+        r = V - j
+        t = r @ a
+        arm = (warm > 0.5) & (V[:, 0] * sgn > 0)  # вся рука с кистью (кончик предплечья далеко от оси)
+
+        def ring(tt):
+            sel = arm & (np.abs(t - tt) < 0.01)
+            return V[sel].mean(0) if sel.sum() >= 5 else None
+
+        c1, e, c2 = ring(0.12), ring(0.24), ring(0.38)
+        if c1 is None or e is None or c2 is None:
+            continue
+        u = (e - c1) / np.linalg.norm(e - c1)
+        f = (c2 - e) / np.linalg.norm(c2 - e)
+        ang = math.acos(float(np.clip(u @ f, -1, 1)))
+        if ang < math.radians(5):
+            continue
+        k = np.cross(f, u); k /= np.linalg.norm(k)
+        w = smoothstep(0.21, 0.27, t) * arm
+        for i in np.nonzero(w > 0)[0]:
+            th = ang * w[i]
+            v = V[i] - e
+            out[i] = e + v * math.cos(th) + np.cross(k, v) * math.sin(th) + k * (k @ v) * (1 - math.cos(th))
+        print(f"рука {'левая' if sgn > 0 else 'правая'}: выпрямлена в локте на {math.degrees(ang):.0f}°")
+    return out
+
+
 def build_body_mannequin(sew_angle, final_angle, wrap, rib=None, girth=None):
     """Манекен из файла тела: масштаб по ширине как у старого манекена, руки — под углом шитья,
     ключ формы final опускает их до итогового угла за кадры POSE_FRAMES."""
@@ -294,6 +330,8 @@ def build_body_mannequin(sew_angle, final_angle, wrap, rib=None, girth=None):
         V = fill_back_hollow(V)
     if girth is not None:
         V = fit_girth(V, jx, jz, float(d["arm_angle"]), girth)
+    if PROFILE.get("cut_hands"):
+        V = straighten_forearms(V, jx, jz, float(d["arm_angle"]))
     me = bpy.data.meshes.new("Mannequin")
     sew, warm = pose_body(V, (jx, jz), native, sew_angle, weights=True)
     # Приталенная одежда почти впритык: в начальной раскладке тело (грудь, бёдра) торчало бы сквозь ткань,
