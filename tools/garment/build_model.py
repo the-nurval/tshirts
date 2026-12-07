@@ -80,6 +80,7 @@ SHRINK_MIN = float(os.environ.get("SHRINK_MIN", 0.75))  # нижняя гран�
 BACK_FILL = os.environ.get("BACK_FILL", "0") == "1"  # заполнить прогиб поясницы (женское тело)
 GIRTH_EASE = float(os.environ.get("GIRTH_EASE", 0))  # 0 — не подгонять; 0.96 — обхват тела (грудь, талия, бёдра) ≤ 96% изделия
 WRIST_R = float(os.environ.get("WRIST_R", 0.03))  # радиус «запястья» под манжетой свитшота, м
+HIP_EASE = float(os.environ.get("HIP_EASE", 0))  # запас у низа изделия (0 — как GIRTH_EASE): меньше — бёдра не держат низ, нет складки над ними
 SETTLE_FRAMES = int(os.environ.get("SETTLE_FRAMES", 0))  # «успокоение» в конце: растёт сопротивление воздуха
 CRINKLE_ITERS = int(os.environ.get("CRINKLE_ITERS", 0))  # точечное разглаживание мест с острыми заломами
 CRINKLE_RINGS = int(os.environ.get("CRINKLE_RINGS", 4))
@@ -273,7 +274,8 @@ def fit_girth(V, jx, jz, angle, girth):
         if s.sum() < 12:
             fac.append(1.0); cen.append((0.0, 0.0)); continue
         g, c = slice_girth(V[s, :2])
-        target = np.interp(-z, -np.asarray(zs), np.asarray(gz)) * GIRTH_EASE
+        ease = np.interp(-z, -np.asarray(zs), [GIRTH_EASE] * (len(zs) - 1) + [HIP_EASE or GIRTH_EASE])
+        target = np.interp(-z, -np.asarray(zs), np.asarray(gz)) * ease
         fac.append(min(1.0, target / g)); cen.append(c)
     fac, cen = np.array(fac), np.array(cen)
     zi = -V[:, 2]
