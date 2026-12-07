@@ -489,8 +489,10 @@ def main():
         for sa, sb in seams:
             if sa[0] in RIB_PIECES or sb[0] in RIB_PIECES:
                 ia, ib = segs_global[sa], segs_global[sb]
-                same = np.linalg.norm(pos[ia[0]] - pos[ib[0]]) + np.linalg.norm(pos[ia[-1]] - pos[ib[-1]])
-                flip = np.linalg.norm(pos[ia[0]] - pos[ib[-1]]) + np.linalg.norm(pos[ia[-1]] - pos[ib[0]])
+                # по всем точкам, а не по концам: у замкнутого кольца (манжета) концы совпадают
+                pa, pb = np.asarray([pos[i] for i in ia]), np.asarray([pos[i] for i in ib])
+                same = np.linalg.norm(pa - pb, axis=1).sum()
+                flip = np.linalg.norm(pa - pb[::-1], axis=1).sum()
                 if flip < same:
                     segs_global[sb] = list(reversed(ib))
     pairs = []
