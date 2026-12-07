@@ -1,0 +1,23 @@
+{
+  "kind": "men",
+  "product": "sweatshirt",
+  "size": "XL",
+  "fit": "oversize",
+  "comment": "Типовые мерки готового свитшота (мм). bodyLength и sleeveLength — без рибаны; cuffLength и hemRibLength — полная длина рибаны манжеты и низа (в нерастянутом виде), *RibHeight — её высота.",
+  "bodyLength": 670,
+  "chestHalf": 640,
+  "neckWidth": 210,
+  "neckDropFront": 95,
+  "shoulderWidth": 600,
+  "armholeDepth": 326,
+  "sleeveLength": 560,
+  "sleeveBicepHalf": 265,
+  "sleeveOpeningHalf": 138,
+  "cuffLength": 210,
+  "hemRibLength": 1060,
+  "neckDropBack": 20,
+  "shoulderSlope": 40,
+  "cuffHeight": 70,
+  "hemRibHeight": 70,
+  "neckRibHeight": 22
+}

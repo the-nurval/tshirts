@@ -125,6 +125,22 @@ def solve_cap_height(m, armhole_len):
     return (lo + hi) / 2
 
 
+def rib_band(length, height, split):
+    """Рибана-кольцо (низ, манжета): прямоугольник length × height. Верхний край пришивается к изделию
+    (split — делить ли его пополам: перед/спинка), боковые края сшиваются между собой."""
+    top = [("top_a", line((0, 0), (length / 2, 0))), ("top_b", line((length / 2, 0), (length, 0)))] if split \
+        else [("top", line((0, 0), (length, 0)))]
+    return top + [
+        ("end_r", line((length, 0), (length, height))),
+        ("bottom", line((length, height), (0, height))),
+        ("end_l", line((0, height), (0, 0))),
+    ]
+
+
+def is_sweatshirt(m):
+    return m.get("product") == "sweatshirt"
+
+
 def build(m):
     front = torso(m, m["neckDropFront"])
     back = torso(m, m["neckDropBack"])
@@ -132,7 +148,12 @@ def build(m):
     cap_h = solve_cap_height(m, armhole_len)
     slv = sleeve(m, cap_h)
     neck_len = polylen(dict(front)["neck"]) + polylen(dict(back)["neck"])
+    extra = {}
+    if is_sweatshirt(m):
+        extra["hem_rib"] = rib_band(m["hemRibLength"], m["hemRibHeight"], split=True)
+        extra["cuff"] = rib_band(m["cuffLength"], m["cuffHeight"], split=False)
     return {
+        **extra,
         "front": front,
         "back": back,
         "sleeve": slv,
@@ -182,6 +203,7 @@ def garment_config(m):
     sleeve_lm = {"capTop": (0, 0), "cuffCenter": (0, m["sleeveLength"])}
     return {
         "kind": m["kind"],
+        "product": m.get("product", "tshirt"),
         "size": m["size"],
         "fit": m["fit"],
         "units": "mm",
@@ -197,7 +219,11 @@ def garment_config(m):
             piece_config("sleeve_left", "Рукав левый", p["sleeve"], sleeve_lm),
             piece_config("sleeve_right", "Рукав правый", p["sleeve"], sleeve_lm),
             piece_config("neck", "Горловина", rib, {}, printable=False),
-        ],
+        ] + ([
+            piece_config("hem_rib", "Рибана низа", p["hem_rib"], {}, printable=False),
+            piece_config("cuff_left", "Манжета левая", p["cuff"], {}, printable=False),
+            piece_config("cuff_right", "Манжета правая", p["cuff"], {}, printable=False),
+        ] if is_sweatshirt(m) else []),
     }
 
 

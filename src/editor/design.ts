@@ -19,7 +19,7 @@ export interface PrintItem {
   effect: PrintEffect | null
 }
 
-export type PrintPieceId = Exclude<PieceId, 'neck'>
+export type PrintPieceId = Exclude<PieceId, 'neck' | 'hem_rib' | 'cuff_left' | 'cuff_right'>
 export type Design = Record<PrintPieceId, PrintItem[]>
 
 export const PRINT_PIECE_IDS: PrintPieceId[] = ['front', 'back', 'sleeve_left', 'sleeve_right']

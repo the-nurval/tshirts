@@ -58,6 +58,7 @@ BODY_PROFILES = {
         bust=dict(z=-0.19, x=0.085, amp=0.042, sz=0.07, sx=0.065),
         arm_angle=55, sleeve_axis=(0.162, -0.07), arm_joint=(0.15, -0.076),
         arm_radii=(0.04, 0.034), shoulder_r=0.043, wrap_b=0.12,
+        body_grow=True,  # для тела из файла: впритык — в начале тело сужено (см. build_body_mannequin)
     ),
 }
 PROFILE = dict(BODY_PROFILES["oversize"], scale=1.0)  # задаётся в main() по мерке
@@ -80,6 +81,13 @@ CRINKLE_ITERS = int(os.environ.get("CRINKLE_ITERS", 0))  # точечное ра
 CRINKLE_RINGS = int(os.environ.get("CRINKLE_RINGS", 4))
 
 PIECES = ["front", "back", "sleeve_left", "sleeve_right", "neck"]
+RIB_PIECES = ["hem_rib", "cuff_left", "cuff_right"]  # у свитшота: рибана низа и манжеты (симулируются вместе с изделием)
+
+# Ткань по изделию: футер свитшота тяжелее и жёстче кулирки футболки
+PRODUCTS = {
+    "tshirt": dict(mass=0.15, bending=200, ref_chest=None),
+    "sweatshirt": dict(mass=0.3, bending=450, ref_chest={"oversize": 600, "fitted": 480}),
+}
 
 
 # ---------------------------------------------------------------- выкройка → сетки
@@ -91,12 +99,13 @@ def orient(seg_pts):
     return key(a) <= key(b)
 
 
-def mesh_piece(segs):
-    """Триангуляция детали. Возвращает вершины (мм), треугольники и индексы точек каждого сегмента."""
+def mesh_piece(segs, counts=None):
+    """Триангуляция детали. Возвращает вершины (мм), треугольники и индексы точек каждого сегмента.
+    counts — число интервалов для отдельных сегментов (у рибаны край должен совпадать по точкам с изделием)."""
     boundary = []
     seg_idx = {}
     for name, pts in segs:
-        n = max(2, round(P.polylen(pts) / SPACING))
+        n = (counts or {}).get(name) or max(2, round(P.polylen(pts) / SPACING))
         rs = P.resample(pts, n)
         start = len(boundary)
         boundary.extend(rs[:-1])
@@ -113,7 +122,7 @@ def mesh_piece(segs):
     oriented = {}
     for name, pts in segs:
         idx = seg_idx[name]
-        oriented[name] = idx if orient(pts) else list(reversed(idx))
+        oriented[name] = idx if (counts is not None or orient(pts)) else list(reversed(idx))
     return verts, t["triangles"], oriented
 
 
@@ -188,7 +197,7 @@ def smoothstep(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def pose_body(V, joint, native, target):
+def pose_body(V, joint, native, target, weights=False):
     """Поворот обеих рук вокруг плечевого сустава до угла target (от вертикали, градусы).
     Вес поворота плавно растёт от бока туловища к руке — плечо и подмышка деформируются без изломов."""
     out = V.copy()
@@ -205,10 +214,11 @@ def pose_body(V, joint, native, target):
         m = w > 0
         out[m, 0] = sgn * jx + sgn * l2[m]
         out[m, 2] = jz - d2[m]
-    return out
+        warm = w if sgn == 1 else np.maximum(warm, w)
+    return (out, warm) if weights else out
 
 
-def build_body_mannequin(sew_angle, final_angle):
+def build_body_mannequin(sew_angle, final_angle, wrap, rib=None):
     """Манекен из файла тела: масштаб по ширине как у старого манекена, руки — под углом шитья,
     ключ формы final опускает их до итогового угла за кадры POSE_FRAMES."""
     k = PROFILE["scale"]
@@ -218,7 +228,33 @@ def build_body_mannequin(sew_angle, final_angle):
     native = math.degrees(math.atan(k * math.tan(math.radians(float(d["arm_angle"])))))
     faces = [list(map(int, f)) for f in d["faces"]]
     me = bpy.data.meshes.new("Mannequin")
-    me.from_pydata(pose_body(V, (jx, jz), native, sew_angle).tolist(), [], faces)
+    sew, warm = pose_body(V, (jx, jz), native, sew_angle, weights=True)
+    # Приталенная одежда почти впритык: в начальной раскладке тело (грудь, бёдра) торчало бы сквозь ткань,
+    # и ткань цеплялась бы. Поэтому туловище в начале сужено и плавно «вырастает», пока ткань садится.
+    torso = (1 - warm) * smoothstep(0.0, -0.06, V[:, 2])  # руки и голова не сужаются
+    sel = (torso > 0.5) & (V[:, 2] > -0.75) & (np.abs(sew[:, 0]) < wrap.a * 0.8)
+    ell = (sew[sel, 0] / wrap.a) ** 2 + (sew[sel, 1] / wrap.b) ** 2
+    shrink = float(np.clip(math.sqrt(0.8 / ell.max()), 0.75, 1.0)) if sel.any() else 1.0
+    if rib is not None:  # кольцо рибаны низа уже изделия — тело на его высоте тоже должно быть внутри
+        rw, z0, z1 = rib
+        sel = (torso > 0.5) & (V[:, 2] < z0 + 0.03) & (V[:, 2] > z1 - 0.03)
+        if sel.any():
+            ell = (sew[sel, 0] / rw.a) ** 2 + (sew[sel, 1] / rw.b) ** 2
+            shrink = min(shrink, float(np.clip(math.sqrt(0.75 / ell.max()), 0.7, 1.0)))
+    grow = (PROFILE.get("body_grow", False) or rib is not None) and shrink < 0.999
+    if grow:
+        sew = sew.copy()
+        sew[:, :2] *= (1 - (1 - shrink) * torso)[:, None]
+        print(f"тело сужено до {shrink:.2f} в начале, растёт к кадру {POSE_FRAMES[1]}")
+    if PROFILE.get("cut_hands"):
+        # Длинный рукав: манжета сходится у запястья и цеплялась бы за кисть — кисти убираем (тело невидимо)
+        keep = np.ones(len(V), bool)
+        for sgn in (1, -1):
+            a = np.array([sgn * math.sin(math.radians(native)), 0, -math.cos(math.radians(native))])
+            t = (V - np.array([sgn * jx, 0, jz])) @ a
+            keep &= ~((t > 0.42) & (V[:, 0] * sgn > 0) & (warm > 0.5))
+        faces = [f for f in faces if keep[f].all()]
+    me.from_pydata(sew.tolist(), [], faces)
     me.update()
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -235,7 +271,7 @@ def build_body_mannequin(sew_angle, final_angle):
     bm.free()
     ob = bpy.data.objects.new("Mannequin", me)
     bpy.context.scene.collection.objects.link(ob)
-    if abs(sew_angle - final_angle) > 1e-3:
+    if abs(sew_angle - final_angle) > 1e-3 or grow:
         ob.shape_key_add(name="Basis")
         key = ob.shape_key_add(name="final")
         key.data.foreach_set("co", pose_body(V, (jx, jz), native, final_angle).ravel())
@@ -323,7 +359,10 @@ def main():
     PROFILE.update(BODY_PROFILES[m["fit"]])
     if os.environ.get("ARM_ANGLE"):
         PROFILE["arm_angle"] = float(os.environ["ARM_ANGLE"])
-    PROFILE["scale"] = m["chestHalf"] / PROFILE["ref_chest"]
+    product = PRODUCTS[m.get("product", "tshirt")]
+    ref = product["ref_chest"][m["fit"]] if product["ref_chest"] else PROFILE["ref_chest"]
+    PROFILE["scale"] = m["chestHalf"] / ref
+    PROFILE["cut_hands"] = P.is_sweatshirt(m)
     final_angle = PROFILE["arm_angle"]
     if BODY:
         bj = np.load(BODY, allow_pickle=True)["joint"]
@@ -334,15 +373,41 @@ def main():
 
     all_pos, all_uvpat, all_faces, face_piece, vert_piece = [], [], [], [], []
     segs_global = {}
-    for pid in ["front", "back", "sleeve_left", "sleeve_right"]:
-        segs = pat["sleeve"] if pid.startswith("sleeve") else pat[pid]
-        verts, faces, seg_idx = mesh_piece(segs)
+    sweat = P.is_sweatshirt(m)
+    seg_n = {}  # число интервалов сегментов изделия — по нему размечается край рибаны
+    piece_ids = ["front", "back", "sleeve_left", "sleeve_right"] + (RIB_PIECES if sweat else [])
+    if sweat:
+        L = m["hemRibLength"]
+        rib_wrap = EllipseWrap(L / 4 * MM, wrap.b * (L / 4) / (m["chestHalf"] / 2))
+        cuff_r_mm = m["cuffLength"] / (2 * math.pi)
+    for pid in piece_ids:
+        counts = None
+        if pid == "hem_rib":
+            segs = pat["hem_rib"]
+            counts = {"top_a": seg_n[("front", "hem")], "top_b": seg_n[("back", "hem")]}
+            counts["bottom"] = counts["top_a"] + counts["top_b"]
+        elif pid.startswith("cuff"):
+            segs = pat["cuff"]
+            counts = {"top": seg_n[("sleeve_left", "cuff")]}
+            counts["bottom"] = counts["top"]
+        else:
+            segs = pat["sleeve"] if pid.startswith("sleeve") else pat[pid]
+        verts, faces, seg_idx = mesh_piece(segs, counts)
+        for name, idx in seg_idx.items():
+            seg_n[(pid, name)] = len(idx) - 1
         off = len(all_pos)
         for x, y in verts:
             if pid == "front":
                 p = wrap.place(x, y, back=False)
             elif pid == "back":
                 p = wrap.place(x, y, back=True)
+            elif pid == "hem_rib":
+                # верх рибаны — у низа изделия; первая половина — спереди, вторая — сзади
+                yy = m["bodyLength"] + y
+                p = rib_wrap.place(x - L / 4, yy, back=False) if x <= L / 2 else rib_wrap.place(x - 3 * L / 4, yy, back=True)
+            elif pid.startswith("cuff"):
+                p = place_sleeve(x - m["cuffLength"] / 2, m["sleeveLength"] + y,
+                                 1 if pid == "cuff_left" else -1, cuff_r_mm)
             else:
                 p = place_sleeve(x, y, 1 if pid == "sleeve_left" else -1, sleeve_r_mm)
             all_pos.append(p)
@@ -374,6 +439,24 @@ def main():
         (("sleeve_left", "underarm_r"), ("sleeve_left", "underarm_l")),
         (("sleeve_right", "underarm_r"), ("sleeve_right", "underarm_l")),
     ]
+    if sweat:
+        seams += [
+            (("front", "hem"), ("hem_rib", "top_a")),
+            (("back", "hem"), ("hem_rib", "top_b")),
+            (("hem_rib", "end_l"), ("hem_rib", "end_r")),
+            (("sleeve_left", "cuff"), ("cuff_left", "top")),
+            (("sleeve_right", "cuff"), ("cuff_right", "top")),
+            (("cuff_left", "end_l"), ("cuff_left", "end_r")),
+            (("cuff_right", "end_l"), ("cuff_right", "end_r")),
+        ]
+        # у рибаны направление шва выбираем по начальной раскладке: концы должны встречаться
+        for sa, sb in seams:
+            if sa[0] in RIB_PIECES or sb[0] in RIB_PIECES:
+                ia, ib = segs_global[sa], segs_global[sb]
+                same = np.linalg.norm(pos[ia[0]] - pos[ib[0]]) + np.linalg.norm(pos[ia[-1]] - pos[ib[-1]])
+                flip = np.linalg.norm(pos[ia[0]] - pos[ib[-1]]) + np.linalg.norm(pos[ia[-1]] - pos[ib[0]])
+                if flip < same:
+                    segs_global[sb] = list(reversed(ib))
     pairs = []
     seam_pairs = {}
     for sa, sb in seams:
@@ -392,16 +475,16 @@ def main():
     scene.collection.objects.link(cloth)
 
     # нормали наружу: проверяем по каждой детали
-    for pid in ["front", "back", "sleeve_left", "sleeve_right"]:
+    for pid in piece_ids:
         votes = 0
         for poly, fp in zip(me.polygons, face_piece):
             if fp != pid:
                 continue
             c = poly.center
-            if pid in ("front", "back"):
+            if pid in ("front", "back", "hem_rib"):
                 out = Vector((c.x, c.y, 0))
             else:
-                s, a, u, t = sleeve_frame(1 if pid == "sleeve_left" else -1)
+                s, a, u, t = sleeve_frame(1 if pid in ("sleeve_left", "cuff_left") else -1)
                 d = c - s
                 out = d - a * d.dot(a)
             votes += 1 if poly.normal.dot(out) > 0 else -1
@@ -411,20 +494,23 @@ def main():
                     poly.flip()
     me.update()
 
-    body = build_body_mannequin(PROFILE["arm_angle"], final_angle) if BODY else build_mannequin()
+    rib = None
+    if sweat:
+        rib = (rib_wrap, Z0 - m["bodyLength"] * MM, Z0 - (m["bodyLength"] + m["hemRibHeight"]) * MM)
+    body = build_body_mannequin(PROFILE["arm_angle"], final_angle, wrap, rib) if BODY else build_mannequin()
     if not BODY and SEW_EXTRA:
         raise SystemExit("SEW_EXTRA работает только с BODY")
 
     mod = cloth.modifiers.new("Cloth", "CLOTH")
     s = mod.settings
     s.quality = int(os.environ.get("SIM_QUALITY", 10))
-    s.mass = 0.15
+    s.mass = product["mass"]
     s.air_damping = 2.0
     s.tension_stiffness = 15
     s.compression_stiffness = 40
     s.shear_stiffness = 5
     # плотный хлопок: жёсткость на изгиб высокая — складки крупные и мягкие, без мелкой ряби
-    s.bending_stiffness = float(os.environ.get("BENDING", 200))
+    s.bending_stiffness = float(os.environ.get("BENDING", product["bending"]))
     s.tension_damping = 5
     s.use_sewing_springs = True
     s.sewing_force_max = float(PROFILE["sewing_force"])
@@ -502,7 +588,8 @@ def main():
     bm.verts.ensure_lookup_table()
     bm.verts.index_update()
     uv_layer = bm.loops.layers.uv.new("UVMap")
-    piece_mat = {pid: i for i, pid in enumerate(PIECES)}
+    pieces_all = PIECES + (RIB_PIECES if sweat else [])
+    piece_mat = {pid: i for i, pid in enumerate(pieces_all)}
 
     def uv_of(pid, x, y):
         info = pc[pid]
@@ -630,7 +717,7 @@ def main():
     out_me.attributes.remove(out_me.attributes["shade_n"])
     shirt = bpy.data.objects.new("Tshirt", out_me)
     scene.collection.objects.link(shirt)
-    for pid in PIECES:
+    for pid in pieces_all:
         mat = bpy.data.materials.new(pid)
         mat.use_nodes = True
         bsdf = mat.node_tree.nodes["Principled BSDF"]
@@ -891,9 +978,9 @@ def distortion_report(me, pc):
     stats = {}
     for lt in me.loop_triangles:
         pid = mats[lt.material_index]
-        if pid == "neck":
-            continue
         info = pc[pid]
+        if not info["printable"]:
+            continue
         W, H = info["widthMm"], info["heightMm"]
         p2 = [np.array([uv[l].uv[0] * W, (1 - uv[l].uv[1]) * H]) for l in lt.loops]
         p3 = [np.array(me.vertices[v].co[:]) * 1000 for v in lt.vertices]

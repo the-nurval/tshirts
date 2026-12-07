@@ -1,3 +1,4 @@
+import { garmentLabel } from '../editor/garmentLabel'
 import { useState } from 'react'
 import { fmt, useT } from '../i18n'
 import { pieceById, pieceReference, printablePieces, printOffsets, type Design, type PrintPieceId } from '../editor/design'
@@ -68,7 +69,7 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
     const side = (v: number) => (Math.round(v) === 0 ? t.sheetCentred : fmt(t.sheetFromCentre, { mm: Math.abs(Math.round(v)), side: v < 0 ? t.toLeft : t.toRight }))
     const lines = [
       ...(getOrderName() ? [fmt(t.orderLine, { name: getOrderName() })] : []),
-      fmt(t.placeTitle, { garment: `${g.kind === 'men' ? t.kindMen : t.kindWomen} ${g.size} · ${g.fit === 'fitted' ? t.fitFitted : t.fitOversize}` }),
+      fmt(t.placeTitle, { garment: garmentLabel(t, g) }),
       fmt(t.sheetFabric, { hex: fabricColor.toUpperCase() }),
       new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }),
       '',
@@ -148,7 +149,7 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
       orderLine: getOrderName() ? fmt(t.orderLine, { name: getOrderName() }) : '',
       prints: t.sheetPrints,
       files: t.exportPrintFiles,
-      garmentLine: `${g.kind === 'men' ? t.kindMen : t.kindWomen} ${g.size} · ${g.fit === 'fitted' ? t.fitFitted : t.fitOversize}`,
+      garmentLine: garmentLabel(t, g),
       fabricLine: fmt(t.sheetFabric, { hex: fabricColor.toUpperCase() }),
       printLine: (piece, i) => {
         const f = printFacts(design, piece, i)

@@ -1,8 +1,9 @@
 import menM from './garments/men_m.json'
 import indexJson from './garments/index.json'
 
-export type PieceId = 'front' | 'back' | 'sleeve_left' | 'sleeve_right' | 'neck'
+export type PieceId = 'front' | 'back' | 'sleeve_left' | 'sleeve_right' | 'neck' | 'hem_rib' | 'cuff_left' | 'cuff_right'
 export type GarmentKind = 'men' | 'women'
+export type GarmentProduct = 'tshirt' | 'sweatshirt'
 export type GarmentSize = 'XS' | 'S' | 'M' | 'L' | 'XL'
 
 export interface GarmentPiece {
@@ -20,6 +21,7 @@ export interface GarmentPiece {
 
 export interface GarmentConfig {
   kind: GarmentKind
+  product?: GarmentProduct
   size: GarmentSize
   fit: string
   measurements: Record<string, number | string>
@@ -29,6 +31,7 @@ export interface GarmentConfig {
 export interface GarmentIndexEntry {
   /** например women_s */
   id: string
+  product: GarmentProduct
   kind: GarmentKind
   size: GarmentSize
   fit: string
@@ -40,8 +43,15 @@ export interface GarmentIndexEntry {
 export const garmentIndex = indexJson as GarmentIndexEntry[]
 export const DEFAULT_GARMENT_ID = 'men_m'
 
-export function garmentId(kind: GarmentKind, size: GarmentSize) {
-  return `${kind}_${size.toLowerCase()}`
+/** id изделия: футболки — men_m (как раньше), свитшоты — sweatshirt_men_m */
+export function garmentId(product: GarmentProduct, kind: GarmentKind, size: GarmentSize) {
+  const base = `${kind}_${size.toLowerCase()}`
+  return product === 'tshirt' ? base : `${product}_${base}`
+}
+
+/** Изделия, для которых есть собранные модели */
+export function availableProducts(): GarmentProduct[] {
+  return (['tshirt', 'sweatshirt'] as const).filter((p) => garmentIndex.some((g) => g.product === p))
 }
 
 export function garmentEntry(id: string) {
@@ -62,7 +72,8 @@ export async function loadGarment(id: string): Promise<GarmentConfig> {
 
 /** Путь к 3D-модели (относительно base, чтобы работало и на поддомене, и в подпапке). */
 export function modelUrl(id: string) {
-  return `${import.meta.env.BASE_URL}models/tshirt_${id}.glb`
+  const file = garmentEntry(id).product === 'tshirt' ? `tshirt_${id}` : id
+  return `${import.meta.env.BASE_URL}models/${file}.glb`
 }
 
 /**
@@ -77,6 +88,7 @@ export function setActiveGarment(g: GarmentConfig) {
 }
 
 /** Метка футболки для имён файлов: men-M, women-S */
-export function garmentSlug(g: { kind: GarmentKind; size: GarmentSize }) {
-  return `${g.kind}-${g.size}`
+export function garmentSlug(g: { kind: GarmentKind; size: GarmentSize; product?: GarmentProduct }) {
+  const base = `${g.kind}-${g.size}`
+  return !g.product || g.product === 'tshirt' ? base : `${g.product}-${base}`
 }

@@ -1,5 +1,6 @@
 import { fmt, useT } from '../i18n'
-import { garmentEntry, garmentIndex, type GarmentKind, type GarmentSize } from '../config/garment'
+import { availableProducts, garmentEntry, garmentIndex, type GarmentKind, type GarmentProduct, type GarmentSize } from '../config/garment'
+import { kindName as kindLabel, productName } from '../editor/garmentLabel'
 
 const KINDS: GarmentKind[] = ['men', 'women']
 
@@ -8,14 +9,15 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
   loading: boolean
   /** С какой футболки перенесены принты (пока не нажали «Масштабировать») */
   scaleFrom: string | null
-  onChange: (kind: GarmentKind, size: GarmentSize) => void
+  onChange: (product: GarmentProduct, kind: GarmentKind, size: GarmentSize) => void
   onScale: () => void
   onDismissScale: () => void
 }) {
   const t = useT()
   const cur = garmentEntry(currentId)
-  const sizes = garmentIndex.filter((g) => g.kind === cur.kind)
-  const kindName = (k: GarmentKind) => (k === 'men' ? t.kindMen : t.kindWomen)
+  const sizes = garmentIndex.filter((g) => g.kind === cur.kind && g.product === cur.product)
+  const products = availableProducts()
+  const kindName = (k: GarmentKind, p: GarmentProduct = cur.product) => kindLabel(t, k, p)
   const fitName = (f: string) => (f === 'fitted' ? t.fitFitted : t.fitOversize)
   const from = scaleFrom ? garmentEntry(scaleFrom) : null
   const k = from ? cur.chestHalf / from.chestHalf : 1
@@ -23,6 +25,22 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
   return (
     <section className="card">
       <h2 className="card-title">{t.garmentSection}</h2>
+      {products.length > 1 && (
+        <div className="chips" role="group" aria-label={t.garmentSection}>
+          {products.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className="chip"
+              aria-pressed={cur.product === p}
+              disabled={loading}
+              onClick={() => onChange(p, cur.kind, cur.size)}
+            >
+              {productName(t, p)}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="chips" role="group" aria-label={t.garmentSection}>
         {KINDS.map((kind) => (
           <button
@@ -31,7 +49,7 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
             className="chip"
             aria-pressed={cur.kind === kind}
             disabled={loading}
-            onClick={() => onChange(kind, cur.size)}
+            onClick={() => onChange(cur.product, kind, cur.size)}
           >
             {kindName(kind)}
           </button>
@@ -47,7 +65,7 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
               className="chip chip-size"
               aria-pressed={g.id === currentId}
               disabled={loading}
-              onClick={() => onChange(g.kind, g.size)}
+              onClick={() => onChange(g.product, g.kind, g.size)}
             >
               {g.size}
             </button>
@@ -60,7 +78,7 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
       {from && (
         <div className="notice">
           <span>
-            {fmt(t.scaleHint, { from: `${kindName(from.kind).toLowerCase()} ${from.size}`, to: `${kindName(cur.kind).toLowerCase()} ${cur.size}` })}
+            {fmt(t.scaleHint, { from: `${productName(t, from.product).toLowerCase()} ${kindName(from.kind, from.product).toLowerCase()} ${from.size}`, to: `${productName(t, cur.product).toLowerCase()} ${kindName(cur.kind).toLowerCase()} ${cur.size}` })}
           </span>
           <div className="chips">
             <button type="button" className="button button-small button-primary" onClick={onScale}>

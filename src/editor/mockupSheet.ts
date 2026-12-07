@@ -224,5 +224,5 @@ export function printFacts(design: Design, piece: PrintPieceId, i: number) {
 
 export function garmentFacts() {
   const g = activeGarment()
-  return { kind: g.kind, size: g.size, fit: g.fit }
+  return { kind: g.kind, size: g.size, fit: g.fit, product: g.product ?? 'tshirt' }
 }

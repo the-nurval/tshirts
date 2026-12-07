@@ -16,6 +16,7 @@ import {
   loadGarment,
   setActiveGarment,
   type GarmentKind,
+  type GarmentProduct,
   type GarmentSize,
 } from './config/garment'
 import { moveDesignToGarment, scaleDesign } from './editor/garmentSwitch'
@@ -79,8 +80,8 @@ export function App() {
 
   const hasPrints = Object.values(design).some((list) => list.length > 0)
 
-  const changeGarment = async (kind: GarmentKind, size: GarmentSize) => {
-    const id = makeGarmentId(kind, size)
+  const changeGarment = async (product: GarmentProduct, kind: GarmentKind, size: GarmentSize) => {
+    const id = makeGarmentId(product, kind, size)
     if (id === garmentId) return
     setGarmentLoading(true)
     try {
@@ -106,7 +107,7 @@ export function App() {
     const id = savedPrefs.garmentId
     if (id && id !== DEFAULT_GARMENT_ID) {
       const g = garmentEntry(id)
-      void changeGarment(g.kind, g.size)
+      void changeGarment(g.product, g.kind, g.size)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- только при первом запуске
   }, [])
