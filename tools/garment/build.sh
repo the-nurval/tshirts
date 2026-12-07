@@ -21,13 +21,14 @@ export SPACING="${SPACING:-6}" SEW_EXTRA="${SEW_EXTRA:-15}" SETTLE_FRAMES="${SET
 export CRINKLE_ITERS="${CRINKLE_ITERS:-40}" SEAM_TANGENT="${SEAM_TANGENT:-0}"
 
 build_one() {
-  local name="$1" preview=() body="$BODY_WOMEN"
-  case "$name" in men_*) body="$BODY_MEN";; esac
+  local name="$1" preview=() body="$BODY_MEN" glb="public/models/tshirt_$name.glb"
+  case "$name" in *women_*) body="$BODY_WOMEN";; esac
+  case "$name" in sweatshirt_*) glb="public/models/$name.glb";; esac
   # превью (сетка, отчёт о растяжении) — только для базовых размеров M
   case "$name" in *_m) preview=(--preview "docs/models/$name");; esac
   python3 tools/garment/pattern.py "tools/garment/measurements/$name.json" "src/config/garments/$name.json" > /dev/null
   BODY="$body" "$BPY_PYTHON" tools/garment/build_model.py "tools/garment/measurements/$name.json" \
-    "public/models/tshirt_$name.glb" "${preview[@]}" > "${LOGDIR:-/tmp}/build_$name.log" 2>&1 \
+    "$glb" "${preview[@]}" > "${LOGDIR:-/tmp}/build_$name.log" 2>&1 \
     || { echo "ОШИБКА $name, лог: /tmp/build_$name.log"; return 1; }
   echo "$name: $(grep -E 'зазор швов' "${LOGDIR:-/tmp}/build_$name.log")"
 }
