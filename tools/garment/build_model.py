@@ -76,6 +76,7 @@ JUNCTION_RINGS = int(os.environ.get("JUNCTION_RINGS", 5))        # ширина 
 BODY = os.environ.get("BODY")
 SEW_EXTRA = float(os.environ.get("SEW_EXTRA", 0))      # шьём с рукой выше на столько градусов, потом опускаем
 POSE_FRAMES = (60, 130)                                  # кадры, за которые рука опускается до итогового угла
+SHRINK_MIN = float(os.environ.get("SHRINK_MIN", 0.75))  # нижняя граница сужения тела в начале
 SETTLE_FRAMES = int(os.environ.get("SETTLE_FRAMES", 0))  # «успокоение» в конце: растёт сопротивление воздуха
 CRINKLE_ITERS = int(os.environ.get("CRINKLE_ITERS", 0))  # точечное разглаживание мест с острыми заломами
 CRINKLE_RINGS = int(os.environ.get("CRINKLE_RINGS", 4))
@@ -234,7 +235,7 @@ def build_body_mannequin(sew_angle, final_angle, wrap, rib=None):
     torso = (1 - warm) * smoothstep(0.0, -0.06, V[:, 2])  # руки и голова не сужаются
     sel = (torso > 0.5) & (V[:, 2] > -0.75) & (np.abs(sew[:, 0]) < wrap.a * 0.8)
     ell = (sew[sel, 0] / wrap.a) ** 2 + (sew[sel, 1] / wrap.b) ** 2
-    shrink = float(np.clip(math.sqrt(0.8 / ell.max()), 0.75, 1.0)) if sel.any() else 1.0
+    shrink = float(np.clip(math.sqrt(0.8 / ell.max()), SHRINK_MIN, 1.0)) if sel.any() else 1.0
     if rib is not None:  # кольцо рибаны низа уже изделия — тело на его высоте тоже должно быть внутри
         rw, z0, z1 = rib
         sel = (torso > 0.5) & (V[:, 2] < z0 + 0.03) & (V[:, 2] > z1 - 0.03)
