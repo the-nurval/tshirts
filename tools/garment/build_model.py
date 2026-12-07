@@ -168,7 +168,7 @@ def sleeve_frame(sgn):
     if t.cross(a).dot(u) > 0:
         t = -t
     sx, sz = PROFILE["sleeve_axis"]
-    s = Vector((sgn * sx * PROFILE["scale"], 0, sz))
+    s = Vector((sgn * sx * PROFILE["scale"], PROFILE.get("arm_y", 0.0), sz))
     return s, a, u, t
 
 
@@ -367,6 +367,15 @@ def main():
     if BODY:
         bj = np.load(BODY, allow_pickle=True)["joint"]
         PROFILE["arm_joint"] = PROFILE["sleeve_axis"] = (float(bj[0]), float(bj[1]))
+        # центр руки по глубине (y): у тела рука может сидеть дальше назад — рукав раскладываем по ней
+        bv = np.load(BODY, allow_pickle=True)["verts"]
+        na = math.radians(float(np.load(BODY, allow_pickle=True)["arm_angle"]))
+        ax = np.array([math.sin(na), 0, -math.cos(na)])
+        r = bv - np.array([bj[0], 0, bj[1]])
+        t = r @ ax
+        near = (t > 0.05) & (t < 0.2) & (bv[:, 0] > 0.05) & (np.linalg.norm(r - np.outer(t, ax), axis=1) < 0.08)
+        PROFILE["arm_y"] = float(bv[near, 1].mean()) if near.any() else 0.0
+        print(f"центр руки по глубине: y {PROFILE['arm_y'] * 1000:.0f} мм")
         if os.environ.get("SLEEVE_AXIS"):  # отладка: где раскладывать рукав (x, z), м
             PROFILE["sleeve_axis"] = tuple(map(float, os.environ["SLEEVE_AXIS"].split(",")))
         PROFILE["arm_angle"] = final_angle + SEW_EXTRA  # рукава раскладываются под углом шитья
