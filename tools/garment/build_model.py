@@ -287,6 +287,42 @@ def fit_girth(V, jx, jz, angle, girth):
     return out
 
 
+def straighten_forearms(V, jx, jz, angle):
+    """Выпрямить руку в локте: у части тел предплечье согнуто вперёд, а длинный рукав раскладывается прямо
+    по оси плеча — рука выходит из рукава у локтя и рукав закручивается. Предплечье поворачиваем вокруг локтя
+    так, чтобы оно шло по оси рукава (поворот плавно нарастает через локоть — без излома, за который цеплялся бы рукав)."""
+    _, warm = pose_body(V, (jx, jz), angle, angle, weights=True)
+    out = V.copy()
+    na = math.radians(angle)
+    for sgn in (1, -1):
+        a = np.array([sgn * math.sin(na), 0, -math.cos(na)])
+        j = np.array([sgn * jx, 0, jz])
+        r = V - j
+        t = r @ a
+        arm = (warm > 0.5) & (V[:, 0] * sgn > 0)  # вся рука с кистью (кончик предплечья далеко от оси)
+
+        def ring(tt):
+            sel = arm & (np.abs(t - tt) < 0.01)
+            return V[sel].mean(0) if sel.sum() >= 5 else None
+
+        c1, e, c2 = ring(0.12), ring(0.24), ring(0.38)
+        if c1 is None or e is None or c2 is None:
+            continue
+        u = a  # предплечье — точно по оси, по которой раскладывается рукав
+        f = (c2 - e) / np.linalg.norm(c2 - e)
+        ang = math.acos(float(np.clip(u @ f, -1, 1)))
+        if ang < math.radians(5):
+            continue
+        k = np.cross(f, u); k /= np.linalg.norm(k)
+        w = smoothstep(0.14, 0.34, t) * arm  # широкая зона — локоть без излома
+        for i in np.nonzero(w > 0)[0]:
+            th = ang * w[i]
+            v = V[i] - e
+            out[i] = e + v * math.cos(th) + np.cross(k, v) * math.sin(th) + k * (k @ v) * (1 - math.cos(th))
+        print(f"рука {'левая' if sgn > 0 else 'правая'}: выпрямлена в локте на {math.degrees(ang):.0f}°")
+    return out
+
+
 def build_body_mannequin(sew_angle, final_angle, wrap, rib=None, girth=None):
     """Манекен из файла тела: масштаб по ширине как у старого манекена, руки — под углом шитья,
     ключ формы final опускает их до итогового угла за кадры POSE_FRAMES."""
@@ -300,6 +336,8 @@ def build_body_mannequin(sew_angle, final_angle, wrap, rib=None, girth=None):
         V = fill_back_hollow(V)
     if girth is not None:
         V = fit_girth(V, jx, jz, float(d["arm_angle"]), girth)
+    if PROFILE.get("cut_hands"):
+        V = straighten_forearms(V, jx, jz, float(d["arm_angle"]))
     me = bpy.data.meshes.new("Mannequin")
     sew, warm = pose_body(V, (jx, jz), native, sew_angle, weights=True)
     # Приталенная одежда почти впритык: в начальной раскладке тело (грудь, бёдра) торчало бы сквозь ткань,
@@ -322,47 +360,22 @@ def build_body_mannequin(sew_angle, final_angle, wrap, rib=None, girth=None):
     if PROFILE.get("cut_hands"):
         # Длинный рукав: манжета сходится у запястья и цеплялась бы за кисть — кисть убираем (тело невидимо),
         # вместо неё — стержень толщиной с запястье по оси рукава: на нём держится и собирается манжета.
-        # Если рука согнута в локте (предплечье уходит от оси рукава), рукав цеплялся бы за локоть и закручивался —
-        # тогда убираем всё предплечье, а стержень идёт от локтя конусом (от толщины руки у локтя до запястья).
         keep = np.ones(len(V), bool)
         extra, base = [], len(V)
         for sgn in (1, -1):
             a = np.array([sgn * math.sin(math.radians(native)), 0, -math.cos(math.radians(native))])
-            r = V - np.array([sgn * jx, 0, jz])
-            t = r @ a
+            t = (V - np.array([sgn * jx, 0, jz])) @ a
             arm = (V[:, 0] * sgn > 0) & (warm > 0.5)
-
-            def ring(tt):
-                sel = arm & (np.abs(t - tt) < 0.012) & (np.linalg.norm(r - np.outer(t, a), axis=1) < 0.12)
-                return sel if sel.sum() >= 5 else None
-
-            e, f = ring(0.22), ring(0.38)
-            bend = 0.0
-            if e is not None and f is not None:
-                d_ = V[f].mean(0) - V[e].mean(0)
-                bend = math.degrees(math.acos(float(np.clip(d_ @ a / np.linalg.norm(d_), -1, 1))))
-            if bend > 10:
-                t_cut, ce = 0.24, V[e].mean(0)
-                r_e = float(np.linalg.norm((V[e] - ce) - np.outer((V[e] - ce) @ a, a), axis=1).mean())
-                c0 = ce - a * ((ce - np.array([sgn * jx, 0, jz])) @ a - 0.22)
-                prof = [(0.0, r_e * 0.95), (0.18, WRIST_R), (0.43, WRIST_R)]
-                print(f"рука {'левая' if sgn > 0 else 'правая'}: согнута в локте на {bend:.0f}° — предплечье заменено конусом")
-            else:
-                t_cut = 0.42
-                c0 = V[ring(0.40) if ring(0.40) is not None else arm].mean(0)
-                prof = [(0.0, WRIST_R), (0.25, WRIST_R)]
-            keep &= ~((t > t_cut) & arm)
+            keep &= ~((t > 0.42) & arm)
+            c0 = V[arm & (np.abs(t - 0.40) < 0.015)].mean(0)
             u = np.cross(a, [0, 1, 0]); u /= np.linalg.norm(u); w = np.cross(a, u)
-            nseg, nring = 16, 10
-            L = prof[-1][0]
+            nseg, nring = 16, 8
             start = base + len(extra)
             for k in range(nring):
-                tk = L * k / (nring - 1)
-                rk = float(np.interp(tk, [q[0] for q in prof], [q[1] for q in prof]))
-                c = c0 + a * tk
+                c = c0 + a * (0.25 * k / (nring - 1))
                 for j in range(nseg):
                     th = 2 * math.pi * j / nseg
-                    extra.append(c + rk * (math.cos(th) * u + math.sin(th) * w))
+                    extra.append(c + WRIST_R * (math.cos(th) * u + math.sin(th) * w))
             for k in range(nring - 1):
                 for j in range(nseg):
                     i0 = start + k * nseg + j
