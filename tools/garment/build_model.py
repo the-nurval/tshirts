@@ -77,6 +77,7 @@ BODY = os.environ.get("BODY")
 SEW_EXTRA = float(os.environ.get("SEW_EXTRA", 0))      # шьём с рукой выше на столько градусов, потом опускаем
 POSE_FRAMES = (60, 130)                                  # кадры, за которые рука опускается до итогового угла
 SHRINK_MIN = float(os.environ.get("SHRINK_MIN", 0.75))  # нижняя граница сужения тела в начале
+BACK_FILL = os.environ.get("BACK_FILL", "0") == "1"  # заполнить прогиб поясницы (женское тело)
 SETTLE_FRAMES = int(os.environ.get("SETTLE_FRAMES", 0))  # «успокоение» в конце: растёт сопротивление воздуха
 CRINKLE_ITERS = int(os.environ.get("CRINKLE_ITERS", 0))  # точечное разглаживание мест с острыми заломами
 CRINKLE_RINGS = int(os.environ.get("CRINKLE_RINGS", 4))
@@ -219,6 +220,26 @@ def pose_body(V, joint, native, target, weights=False):
     return (out, warm) if weights else out
 
 
+def fill_back_hollow(V):
+    """Заполнить прогиб поясницы: спина от лопаток до ягодиц — по выпуклой огибающей профиля.
+    Иначе облегающая ткань провисает в прогиб и собирается складкой над ягодицами (как у манекена-формы)."""
+    zs = np.arange(0.0, -0.8, -0.01)
+    prof = np.array([V[(np.abs(V[:, 2] - z) < 0.008) & (np.abs(V[:, 0]) < 0.1), 1].max(initial=0.0) for z in zs])
+    hull = prof.copy()  # верхняя выпуклая огибающая (z убывает)
+    for i in range(len(zs)):
+        for j in range(i + 2, len(zs)):
+            t = (zs[i + 1:j] - zs[i]) / (zs[j] - zs[i])
+            line = prof[i] + (prof[j] - prof[i]) * t
+            hull[i + 1:j] = np.maximum(hull[i + 1:j], line)
+    delta = np.interp(-V[:, 2], -zs, hull - prof)
+    pz = np.interp(-V[:, 2], -zs, np.maximum(prof, 1e-3))
+    w = np.clip(V[:, 1] / pz, 0.0, 1.0) ** 2
+    out = V.copy()
+    out[:, 1] += delta * w
+    print(f"прогиб поясницы заполнен: до {delta.max() * 1000:.0f} мм")
+    return out
+
+
 def build_body_mannequin(sew_angle, final_angle, wrap, rib=None):
     """Манекен из файла тела: масштаб по ширине как у старого манекена, руки — под углом шитья,
     ключ формы final опускает их до итогового угла за кадры POSE_FRAMES."""
@@ -228,6 +249,8 @@ def build_body_mannequin(sew_angle, final_angle, wrap, rib=None):
     jx, jz = float(d["joint"][0]) * k, float(d["joint"][1])
     native = math.degrees(math.atan(k * math.tan(math.radians(float(d["arm_angle"])))))
     faces = [list(map(int, f)) for f in d["faces"]]
+    if BACK_FILL:
+        V = fill_back_hollow(V)
     me = bpy.data.meshes.new("Mannequin")
     sew, warm = pose_body(V, (jx, jz), native, sew_angle, weights=True)
     # Приталенная одежда почти впритык: в начальной раскладке тело (грудь, бёдра) торчало бы сквозь ткань,
