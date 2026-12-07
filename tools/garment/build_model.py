@@ -327,7 +327,7 @@ def straighten_forearms(V, jx, jz, angle):
         u = a  # предплечье — точно по оси, по которой раскладывается рукав
         f = (c2 - e) / np.linalg.norm(c2 - e)
         ang = math.acos(float(np.clip(u @ f, -1, 1)))
-        if ang < math.radians(5):
+        if ang < math.radians(15):  # почти прямая рука (аватар CLO) — не трогаем
             continue
         k = np.cross(f, u); k /= np.linalg.norm(k)
         w = smoothstep(0.14, 0.34, t) * arm  # широкая зона — локоть без излома
@@ -513,8 +513,8 @@ def main():
     ref = product["ref_chest"][m["fit"]] if product["ref_chest"] else PROFILE["ref_chest"]
     PROFILE["scale"] = m["chestHalf"] / ref
     PROFILE["cut_hands"] = P.is_sweatshirt(m)
-    if PROFILE["cut_hands"]:  # запястье чуть тоньше манжеты (90% обхвата), иначе манжета натянута и соскальзывает
-        PROFILE["wrist_r"] = min(WRIST_R, m["cuffLength"] * MM * 0.9 / (2 * math.pi))
+    if PROFILE["cut_hands"]:  # запястье чуть тоньше манжеты (95% обхвата), иначе манжета натянута и соскальзывает
+        PROFILE["wrist_r"] = min(WRIST_R, m["cuffLength"] * MM * 0.95 / (2 * math.pi))
     final_angle = PROFILE["arm_angle"]
     if BODY:
         bj = np.load(BODY, allow_pickle=True)["joint"]
