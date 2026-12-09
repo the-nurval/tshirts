@@ -1,0 +1,230 @@
+"""Готовая модель из CLO (OBJ) → модель для сайта (GLB) и выкройки для редактора (JSON).
+
+Запуск (Python из Blender, bpy):
+    python tools/garment/clo_import.py <obj> <id> <chestHalf_мм> <out.glb> <out.json> [--map front=9,...]
+
+Как устроен OBJ из CLO: каждая деталь — блок граней после `usemtl`; ткань двусторонняя, поэтому у детали
+три блока подряд: лицевая сторона, изнанка и узкая полоска по краю (толщина). Берём лицевую сторону.
+Развёртка (vt) у CLO — это сама выкройка в одном масштабе для всех деталей, поэтому форму деталей и
+положение принта берём прямо из неё. Детали опознаются по номеру блока (--map), по умолчанию — свитшот
+из образца (перед 9, спинка 6, рукава 0/3, манжеты 12/18, рибана низа 15, горловина 21+24).
+
+Масштаб: полуобхват груди образца (ширина переда по выкройке) приводится к chestHalf; остальные
+размеры строятся пропорционально — модель и выкройки целиком масштабируются тем же коэффициентом.
+"""
+from __future__ import annotations
+
+import json
+import math
+import sys
+from pathlib import Path
+
+import bpy  # noqa: I001
+import bmesh
+import numpy as np
+
+DEFAULT_MAP = {"front": [9], "back": [6], "sleeve_left": [0], "sleeve_right": [3], "cuff_left": [12],
+               "cuff_right": [18], "hem_rib": [15], "neck": [21, 24]}
+NAMES = {"front": "Перед", "back": "Спинка", "sleeve_left": "Рукав левый", "sleeve_right": "Рукав правый",
+         "neck": "Горловина", "hem_rib": "Рибана низа", "cuff_left": "Манжета левая", "cuff_right": "Манжета правая"}
+PRINTABLE = {"front", "back", "sleeve_left", "sleeve_right"}
+REF_CHEST_HALF = 600.0  # образец — размер M
+
+
+def read_obj(path: Path):
+    """Вершины, развёртка и треугольники с номером блока (usemtl)."""
+    cache = path.with_suffix(".npz")
+    if cache.exists() and cache.stat().st_mtime > path.stat().st_mtime:
+        d = np.load(cache)
+        return d["V"], d["VT"], d["F"], d["FT"], d["blk"]
+    V, VT, F, FT, blk = [], [], [], [], []
+    cur = -1
+    with path.open() as fh:
+        for line in fh:
+            c = line[:2]
+            if c == "v ":
+                V.append(line[2:].split()[:3])
+            elif c == "vt":
+                VT.append(line[3:].split()[:2])
+            elif c == "f ":
+                ps = line[2:].split()
+                vi = [int(x.split("/")[0]) for x in ps]
+                ti = [int(x.split("/")[1]) for x in ps]
+                for k in range(1, len(ps) - 1):
+                    F.append((vi[0], vi[k], vi[k + 1]))
+                    FT.append((ti[0], ti[k], ti[k + 1]))
+                    blk.append(cur)
+            elif line.startswith("usemtl"):
+                cur += 1
+    out = dict(V=np.array(V, float), VT=np.array(VT, float), F=np.array(F) - 1, FT=np.array(FT) - 1,
+               blk=np.array(blk))
+    np.savez(cache, **out)
+    return out["V"], out["VT"], out["F"], out["FT"], out["blk"]
+
+
+def boundary_loop(faces):
+    """Самый длинный граничный контур сетки (индексы вершин по порядку)."""
+    from collections import Counter, defaultdict
+    cnt = Counter()
+    for a, b, c in faces:
+        for e in ((a, b), (b, c), (c, a)):
+            cnt[tuple(sorted(e))] += 1
+    nb = defaultdict(list)
+    for (a, b), n in cnt.items():
+        if n == 1:
+            nb[a].append(b)
+            nb[b].append(a)
+    seen, best = set(), []
+    for s in nb:
+        if s in seen:
+            continue
+        loop, prev, v = [s], None, s
+        seen.add(s)
+        while True:
+            nxt = [x for x in nb[v] if x != prev and x not in seen]
+            if not nxt:
+                break
+            prev, v = v, nxt[0]
+            seen.add(v)
+            loop.append(v)
+        if len(loop) > len(best):
+            best = loop
+    return best
+
+
+def resample(pts, step):
+    pts = np.vstack([pts, pts[:1]])
+    seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+    s = np.r_[0, np.cumsum(seg)]
+    n = max(8, int(s[-1] / step))
+    t = np.linspace(0, s[-1], n, endpoint=False)
+    return np.c_[np.interp(t, s, pts[:, 0]), np.interp(t, s, pts[:, 1])]
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    obj, gid, chest_half, out_glb, out_json = Path(argv[0]), argv[1], float(argv[2]), Path(argv[3]), Path(argv[4])
+    pmap = dict(DEFAULT_MAP)
+    if "--map" in argv:
+        pmap = {k: [int(x) for x in v.split("+")] for k, v in
+                (kv.split("=") for kv in argv[argv.index("--map") + 1].split(","))}
+    V, VT, F, FT, blk = read_obj(obj)
+
+    # масштаб выкройки: мм на единицу развёртки — по ширине груди переда; мм на единицу 3D — через отношение длин
+    sel = lambda ids: np.isin(blk, ids)
+    fr = sel(pmap["front"])
+    u_front = VT[np.unique(FT[fr])]
+    k = chest_half / REF_CHEST_HALF
+    # ширина груди — ширина переда на 35% высоты от верха (у спущенного плеча верх детали шире груди)
+    v_lvl = u_front[:, 1].max() - 0.35 * np.ptp(u_front[:, 1])
+    band = u_front[np.abs(u_front[:, 1] - v_lvl) < 0.004]
+    mm_per_uv = REF_CHEST_HALF / np.ptp(band[:, 0]) * k
+    allp = sel(sum(pmap.values(), []))  # строчки (нитки) без развёртки в счёт не идут
+    e3 = np.linalg.norm(V[F[allp, 0]] - V[F[allp, 1]], axis=1)
+    e2 = np.linalg.norm(VT[FT[allp, 0]] - VT[FT[allp, 1]], axis=1)
+    ok = e2 > 1e-9
+    uv_per_3d = np.median(e2[ok] / np.maximum(e3[ok], 1e-12))
+    m_per_unit = mm_per_uv * uv_per_3d / 1000
+
+    # положение: центр по x и глубине — по корпусу, верх плеч корпуса — y = 0 (как у остальных моделей)
+    body = V[np.unique(F[sel(pmap["front"] + pmap["back"])])]
+    cx, cz, top = (body[:, 0].min() + body[:, 0].max()) / 2, (body[:, 2].min() + body[:, 2].max()) / 2, body[:, 1].max()
+
+    def to_blender(P):  # OBJ: y вверх, перед смотрит в +z → Blender: z вверх, перед в −y
+        P = (P - [cx, top, cz]) * m_per_unit
+        return np.c_[P[:, 0], -P[:, 2], P[:, 1]]
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    pieces = []
+    for pid, blocks in pmap.items():
+        fs, ts = F[sel(blocks)], FT[sel(blocks)]
+        bsel = blk[sel(blocks)]
+        # вершины детали — уникальные пары (вершина, точка развёртки)
+        pairs = np.stack([fs.ravel(), ts.ravel()], 1)
+        uniq, inv = np.unique(pairs, axis=0, return_inverse=True)
+        faces = inv.reshape(-1, 3)
+        P = to_blender(V[uniq[:, 0]])
+        UV = VT[uniq[:, 1]].copy()
+        # каждая часть детали (у горловины их две) раскладывается в свой участок выкройки по ширине
+        parts = []
+        for b in blocks:
+            vi = np.unique(faces[bsel == b])
+            lo, hi = UV[vi].min(0), UV[vi].max(0)
+            parts.append((vi, lo, hi))
+        W = sum((hi[0] - lo[0]) for _, lo, hi in parts) * mm_per_uv
+        H = max((hi[1] - lo[1]) for _, lo, hi in parts) * mm_per_uv
+        XY = np.zeros((len(UV), 2))  # мм от левого верхнего угла габарита, y вниз
+        x0 = 0.0
+        for vi, lo, hi in parts:
+            XY[vi, 0] = x0 + (UV[vi, 0] - lo[0]) * mm_per_uv
+            XY[vi, 1] = (hi[1] - UV[vi, 1]) * mm_per_uv
+            x0 += (hi[0] - lo[0]) * mm_per_uv
+
+        me = bpy.data.meshes.new(pid)
+        me.from_pydata(P.tolist(), [], faces.tolist())
+        uvl = me.uv_layers.new(name="UVMap")
+        loops_v = np.empty(len(me.loops), int)
+        me.loops.foreach_get("vertex_index", loops_v)
+        uvs = np.c_[XY[loops_v, 0] / W, 1 - XY[loops_v, 1] / H]
+        uvl.data.foreach_set("uv", uvs.ravel())
+        for p in me.polygons:
+            p.use_smooth = True
+        me.update()
+        mat = bpy.data.materials.new(pid)
+        mat.use_nodes = True
+        me.materials.append(mat)
+        ob = bpy.data.objects.new(pid, me)
+        scene.collection.objects.link(ob)
+
+        # контур детали для редактора
+        if len(blocks) == 1:
+            loop = boundary_loop(faces.tolist())
+            outline = resample(XY[loop], 4.0)
+        else:
+            outline = np.array([[0, 0], [W, 0], [W, H], [0, H]])
+        # опорные точки: горловина (низ выреза по центру) у переда и спинки, верх оката у рукава
+        lm = {}
+        if pid in ("front", "back"):
+            c = W / 2
+            near = outline[np.abs(outline[:, 0] - c) < 6]
+            lm["neckCenter"] = [round(c, 1), round(float(near[:, 1].min()), 1)]
+        elif pid.startswith("sleeve"):
+            i = int(np.argmin(outline[:, 1]))
+            top_pts = outline[outline[:, 1] < outline[i, 1] + 3]
+            c = float(np.median(top_pts[:, 0]))
+            bot = outline[np.abs(outline[:, 0] - c) < 6]
+            lm["capTop"] = [round(c, 1), round(float(outline[:, 1].min()), 1)]
+            lm["cuffCenter"] = [round(c, 1), round(float(bot[:, 1].max()), 1)]
+        pieces.append({"id": pid, "name": NAMES[pid], "material": pid, "printable": pid in PRINTABLE,
+                       "widthMm": round(W, 1), "heightMm": round(H, 1),
+                       "outline": [[round(float(x), 1), round(float(y), 1)] for x, y in outline],
+                       "landmarks": lm, "patternOrigin": [0, 0]})
+        print(f"{pid}: {W:.0f}×{H:.0f} мм, {len(P)} вершин, {len(faces)} треугольников")
+
+    pc = {p["id"]: p for p in pieces}
+    sl = pc["sleeve_left"]
+    meas = {"kind": "men", "product": "sweatshirt", "size": gid.split("_")[-1].upper(), "fit": "oversize",
+            "comment": "Модель и выкройки — из образца CLO (tools/garment/clo_import.py), размер M; "
+                       "остальные размеры — пропорционально по полуобхвату груди.",
+            "source": "clo", "chestHalf": chest_half, "bodyLength": pc["front"]["heightMm"],
+            "sleeveLength": round(sl["landmarks"]["cuffCenter"][1] - sl["landmarks"]["capTop"][1], 1),
+            "sleeveBicepHalf": round(sl["widthMm"] / 2, 1),
+            "cuffLength": pc["cuff_left"]["widthMm"], "cuffHeight": pc["cuff_left"]["heightMm"],
+            "hemRibLength": pc["hem_rib"]["widthMm"], "hemRibHeight": pc["hem_rib"]["heightMm"]}
+    cfg = {"kind": "men", "product": "sweatshirt", "size": meas["size"], "fit": "oversize", "units": "mm",
+           "comment": "Сгенерировано tools/garment/clo_import.py. Координаты в мм от левого верхнего угла габарита "
+                      "детали; ось y вниз.",
+           "measurements": meas, "pieces": pieces}
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    bpy.ops.object.select_all(action="SELECT")
+    out_glb.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=str(out_glb), export_format="GLB", use_selection=True, export_yup=True,
+                              export_texcoords=True, export_normals=True, export_materials="EXPORT")
+    print("GLB:", out_glb, f"{out_glb.stat().st_size / 1024:.0f} КБ; м на единицу OBJ {m_per_unit:.3f}")
+
+
+if __name__ == "__main__":
+    main()

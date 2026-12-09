@@ -137,7 +137,7 @@
       "piece": "sleeve_left",
       "nameKey": "zoneSleeve",
       "widthMm": 90,
-      "heightMm": 400,
+      "heightMm": 340,
       "offsetXMm": 0,
       "topFromRefMm": 60,
       "default": true
@@ -147,7 +147,7 @@
       "piece": "sleeve_right",
       "nameKey": "zoneSleeve",
       "widthMm": 90,
-      "heightMm": 400,
+      "heightMm": 340,
       "offsetXMm": 0,
       "topFromRefMm": 60,
       "default": true

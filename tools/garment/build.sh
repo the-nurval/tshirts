@@ -22,6 +22,17 @@ export CRINKLE_ITERS="${CRINKLE_ITERS:-40}" SEAM_TANGENT="${SEAM_TANGENT:-0}"
 
 build_one() {
   local name="$1" preview=() body="$BODY_MEN" glb="public/models/tshirt_$name.glb" girth=0
+  # мужской свитшот — готовая модель из CLO (tools/garment/clo_import.py), путь к OBJ — CLO_SWEATSHIRT_OBJ;
+  # SWEAT_SIM=1 — собрать по-старому, симуляцией по меркам
+  case "$name" in sweatshirt_men_*) if [ "${SWEAT_SIM:-0}" != 1 ]; then
+    if [ -z "${CLO_SWEATSHIRT_OBJ:-}" ]; then echo "$name: пропущен (нужен CLO_SWEATSHIRT_OBJ)"; return 0; fi
+    local chest; chest=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['chestHalf'])" "tools/garment/measurements/$name.json")
+    "$BPY_PYTHON" tools/garment/clo_import.py "$CLO_SWEATSHIRT_OBJ" "$name" "$chest" "/tmp/clo_$name.glb" \
+      "src/config/garments/$name.json" > "${LOGDIR:-/tmp}/build_$name.log" 2>&1 \
+      && node tools/garment/slim.mjs "/tmp/clo_$name.glb" "public/models/$name.glb" \
+      || { echo "ОШИБКА $name, лог: ${LOGDIR:-/tmp}/build_$name.log"; return 1; }
+    echo "$name: из CLO"; return 0
+  fi;; esac
   # женское тело шире изделия в бёдрах — ниже талии подгоняем его под обхват изделия (96%)
   case "$name" in *women_*) body="$BODY_WOMEN"; girth="${GIRTH_EASE_WOMEN:-0.96}";; esac
   case "$name" in sweatshirt_*) glb="public/models/$name.glb";; esac
