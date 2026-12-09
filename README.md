@@ -54,4 +54,4 @@ npm run dev
 - [ ] Женская фигура на 3D: грудь, талия, бёдра (`tools/garment/build_model.py`, профиль fitted)
 - [ ] Реализм, этап 1: свет с объёмом на белой ткани, материал хлопка, фактура трикотажа (`src/components/fabricNormal.ts`)
 - [x] Свитшот мужской XS–XL: рибана на манжетах и низе; женский свитшот — позже
-- [ ] Свитшот мужской — модель и выкройки из образца CLO (`tools/garment/clo_import.py`, OBJ в репозиторий не кладём: `CLO_SWEATSHIRT_OBJ=… tools/garment/build.sh sweatshirt_men_m`), размеры XS–XL — пропорционально по груди
+- [x] Свитшот мужской — модель и выкройки из образца CLO (`tools/garment/clo_import.py`, OBJ в репозиторий не кладём: `CLO_SWEATSHIRT_OBJ=… tools/garment/build.sh sweatshirt_men_m`), размеры XS–XL — пропорционально по груди
