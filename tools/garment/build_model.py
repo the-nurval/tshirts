@@ -746,6 +746,9 @@ def main():
             return np.array(place_sleeve(x, y, 1 if pid == "sleeve_left" else -1, sleeve_r_mm))
         sim = symmetrize(sim, np.array(all_uvpat), vert_piece, all_faces, face_piece, init_pos)
 
+    if sweat and os.environ.get("ROUND_CUFFS", "1") == "1":
+        sim = round_cuffs(sim, all_uvpat, vert_piece, pairs, m)
+
     sew_gap = np.array([np.linalg.norm(sim[a] - sim[b]) for a, b in pairs])
     print(f"зазор швов после симуляции: среднее {sew_gap.mean()*1000:.1f} мм, макс {sew_gap.max()*1000:.1f} мм")
     for name, pp in seam_pairs.items():
@@ -918,6 +921,84 @@ def main():
         (preview_dir / "distortion_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1),
                                                              encoding="utf-8")
         render_previews(shirt, body, pc, preview_dir)
+
+
+def round_cuffs(sim, uvpat, vert_piece, pairs, m, blend_mm=100.0):
+    """Манжета-рибана в симуляции не держит форму: сплющивается в «губы» или «сердечко». После симуляции
+    ставим её ровным цилиндром (обхват = длина манжеты) на оси рукава; низ рукава на blend_mm плавно
+    сужается к ней. Угол каждой точки берётся по выкройке, поворот кольца — как получился в симуляции."""
+    sim = sim.copy()
+    vp = np.array(vert_piece)
+    uv = np.array(uvpat, dtype=float)
+    cl, ch, sl = m["cuffLength"], m["cuffHeight"], m["sleeveLength"]
+    rc = cl * MM / (2 * math.pi)
+    partner = {}  # точка низа рукава → точка верха манжеты
+    for a, b in pairs:
+        pa, pb = vert_piece[a], vert_piece[b]
+        if pa.startswith("sleeve") and pb.startswith("cuff"):
+            partner[a] = b
+        elif pb.startswith("sleeve") and pa.startswith("cuff"):
+            partner[b] = a
+    for side in ("left", "right"):
+        ci = np.where(vp == f"cuff_{side}")[0]
+        si = np.where(vp == f"sleeve_{side}")[0]
+        d = sl - uv[si, 1]  # расстояние по выкройке до низа рукава, мм
+        # ось рукава — по предплечью над манжетой (там симуляция ровная)
+        fore = sim[si[(d > 40) & (d < 220)]]
+        c = fore.mean(0)
+        _, _, vt = np.linalg.svd(fore - c)
+        a = vt[0]
+        if (sim[ci].mean(0) - c) @ a < 0:
+            a = -a
+        e1 = np.cross(a, [0.0, 1.0, 0.0])
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(a, e1)
+
+        def cyl(P):
+            r = P - c
+            t = r @ a
+            return t, np.hypot(r @ e1, r @ e2), np.arctan2(r @ e2, r @ e1)
+
+        edge = np.array([i for i in si[d < 0.5] if i in partner])
+        top = ci[uv[ci, 1] < 0.5]
+        t_seam = np.median(np.concatenate([cyl(sim[edge])[0], cyl(sim[top])[0]]))
+        # поворот и направление обхода кольца — те, что ближе к симуляции
+        _, _, phi = cyl(sim[ci])
+        base = 2 * math.pi * uv[ci, 0] / cl
+        best = max((abs(np.exp(1j * (phi - s * base)).sum()), s) for s in (1, -1))
+        s = best[1]
+        th0 = np.angle(np.exp(1j * (phi - s * base)).sum())
+        th = th0 + s * base
+        y = uv[ci, 1]
+        r = rc * (1 + 0.03 * np.sin(math.pi * y / ch))  # чуть «бочкой», как надетая рибана
+        new = c + np.outer(t_seam + y * MM, a) + r[:, None] * (np.outer(np.cos(th), e1) + np.outer(np.sin(th), e2))
+        # сдвиг низа рукава: на шве — к точке манжеты, выше — плавно затухает
+        t_e, rho_e, phi_e = cyl(sim[edge])
+        tgt = {}
+        for k, i in enumerate(ci):
+            tgt[i] = new[k]
+        dphi_e, dt_e = [], []
+        for k, i in enumerate(edge):
+            q = tgt[partner[i]] - c
+            dphi_e.append(math.remainder(math.atan2(q @ e2, q @ e1) - phi_e[k], 2 * math.pi))
+            dt_e.append(q @ a - t_e[k])
+        dphi_e, dt_e = np.array(dphi_e), np.array(dt_e)
+        near = si[d < blend_mm]
+        dn = sl - uv[near, 1]
+        w = 1 - smoothstep(0.0, blend_mm, dn)
+        t, rho, phi = cyl(sim[near])
+        # поправку угла и длины берём у ближайшей по углу точки низа рукава
+        j = np.abs(np.angle(np.exp(1j * (phi[:, None] - phi_e[None, :])))).argmin(1)
+        phi2 = phi + w * dphi_e[j]
+        t2 = t + w * dt_e[j]
+        rho2 = rho + w * (rc - rho)
+        sim[near] = c + np.outer(t2, a) + rho2[:, None] * (np.outer(np.cos(phi2), e1) + np.outer(np.sin(phi2), e2))
+        sim[ci] = new
+        for i in edge:
+            sim[i] = tgt[partner[i]]
+        print(f"манжета {side}: цилиндр R {rc*1000:.1f} мм, рукав сужен на {blend_mm:.0f} мм "
+              f"(был радиус у шва {np.median(rho_e)*1000:.0f} мм)")
+    return sim
 
 
 def symmetrize(sim, uv, vert_piece, faces, face_piece, init_pos):
