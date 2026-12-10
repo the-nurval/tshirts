@@ -191,6 +191,23 @@ h2 {
   display: none;
 }
 
+/* Сообщение о дизайне по QR-коду — поверх рабочей области, сверху по центру */
+.notice.share-notice {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  flex-direction: row;
+  align-items: center;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+}
+.notice.share-notice.is-error {
+  background: #fdecea;
+}
+
 /* Рабочая область: 3D и выкройка лежат друг на друге, видно одно */
 .work {
   grid-area: work;

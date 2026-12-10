@@ -1,6 +1,7 @@
 import { activeGarment } from '../config/garment'
 import { PRINT_PIECE_IDS, pieceById, printOffsets, type Design, type PrintPieceId } from './design'
 import { mockup, type MockupView } from './mockup'
+import qrcode from 'qrcode-generator'
 
 /** Лист мокапа: всегда 3:2. */
 export const SHEET_W = 3600
@@ -40,7 +41,14 @@ export interface SheetText {
   filesLine: string
   dateLine: string
   noPrints: string
+  /** Заголовок над QR-кодом: «Открыть дизайн» */
+  qrTitle: string
 }
+
+/** Сторона QR-кода на листе, px: на листе A4 — около 26 мм, телефон уверенно читает. */
+const QR_SIDE = 320
+/** Ширина колонки с QR-кодом в полосе информации */
+const QR_COL = QR_SIDE
 
 /**
  * Какие виды снимать: принт на переде — перед и 3/4 спереди, на спинке — спинка и 3/4 сзади,
@@ -121,11 +129,16 @@ const LINE_SIZE = 38
 const LINE_H = 52
 
 /** Высота информационного блока, если он полосой внизу: колонки «футболка | принты | файлы». */
-function stripLayout(ctx: CanvasRenderingContext2D, blocks: InfoBlock[], w: number) {
-  const colW = [0.26, 0.5, 0.24].map((k) => k * (w - 2 * GAP - 2 * 48))
+function stripLayout(ctx: CanvasRenderingContext2D, blocks: InfoBlock[], w: number, qr: boolean) {
+  const textW = w - 2 * GAP - 2 * 48 - (qr ? QR_COL + GAP : 0)
+  const colW = [0.26, 0.5, 0.24].map((k) => k * textW)
   ctx.font = `400 ${LINE_SIZE}px ${FONT}`
   const wrapped = blocks.map((b, i) => b.lines.flatMap((l) => wrap(ctx, l, colW[i] - (b.swatch && l === b.lines[1] ? 64 : 0))))
-  const h = Math.max(STRIP_MIN_H, 48 * 2 + TITLE_SIZE + 24 + Math.max(...wrapped.map((l) => l.length)) * LINE_H)
+  const h = Math.max(
+    STRIP_MIN_H,
+    48 * 2 + TITLE_SIZE + 24 + Math.max(...wrapped.map((l) => l.length)) * LINE_H,
+    qr ? 48 * 2 + TITLE_SIZE + 24 + QR_SIDE : 0,
+  )
   return { colW, wrapped, h }
 }
 
@@ -154,8 +167,31 @@ function drawBlock(ctx: CanvasRenderingContext2D, b: InfoBlock, lines: string[],
   }
 }
 
-/** Собрать лист мокапа в PNG. */
-export async function renderMockupSheet(design: Design, fabricColor: string, text: SheetText): Promise<Blob | null> {
+/** QR-код ссылки: тёмные модули на белом с полем 4 модуля, вписан в квадрат side × side. */
+function drawQr(ctx: CanvasRenderingContext2D, url: string, x: number, y: number, side: number) {
+  const qr = qrcode(0, 'M')
+  qr.addData(url)
+  qr.make()
+  const n = qr.getModuleCount()
+  const cell = Math.floor(side / (n + 8))
+  const size = cell * (n + 8)
+  const ox = x + Math.floor((side - size) / 2) + 4 * cell
+  const oy = y + Math.floor((side - size) / 2) + 4 * cell
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(x, y, side, side)
+  ctx.fillStyle = '#000000'
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(ox + c * cell, oy + r * cell, cell, cell)
+}
+
+function drawQrBlock(ctx: CanvasRenderingContext2D, url: string, title: string, x: number, y: number) {
+  ctx.fillStyle = C.muted
+  ctx.font = `600 ${TITLE_SIZE}px ${FONT}`
+  ctx.fillText(title.toUpperCase(), x, y)
+  drawQr(ctx, url, x, y + TITLE_SIZE + 24, QR_SIDE)
+}
+
+/** Собрать лист мокапа в PNG. qrUrl — ссылка на дизайн в облаке (QR-код в блоке информации). */
+export async function renderMockupSheet(design: Design, fabricColor: string, text: SheetText, qrUrl?: string | null): Promise<Blob | null> {
   if (!mockup.renderViews) return null
   const views = sheetViews(design)
   const sheet = document.createElement('canvas')
@@ -164,7 +200,7 @@ export async function renderMockupSheet(design: Design, fabricColor: string, tex
   const ctx = sheet.getContext('2d')!
   ctx.textBaseline = 'top'
   const blocks = infoBlocks(design, fabricColor, text)
-  const strip = stripLayout(ctx, blocks, SHEET_W - 2 * PAD)
+  const strip = stripLayout(ctx, blocks, SHEET_W - 2 * PAD, !!qrUrl)
   const { cells, info, infoInCell } = layout(views.length, strip.h)
 
   ctx.fillStyle = C.sheet
@@ -204,12 +240,14 @@ export async function renderMockupSheet(design: Design, fabricColor: string, tex
       drawBlock(ctx, b, lines, info.x + 48, y)
       y += TITLE_SIZE + 24 + lines.length * LINE_H + 32
     }
+    if (qrUrl) drawQrBlock(ctx, qrUrl, text.qrTitle, info.x + info.w - 48 - QR_SIDE, info.y + info.h - 48 - QR_SIDE - TITLE_SIZE - 24)
   } else {
     let x = info.x + 48
     blocks.forEach((b, i) => {
       drawBlock(ctx, b, strip.wrapped[i], x, info.y + 48)
       x += strip.colW[i] + GAP
     })
+    if (qrUrl) drawQrBlock(ctx, qrUrl, text.qrTitle, info.x + info.w - 48 - QR_COL, info.y + 48)
   }
 
   return new Promise((resolve) => sheet.toBlob(resolve, 'image/png'))

@@ -34,6 +34,7 @@ import {
 import { historyReducer, initHistory } from './editor/history'
 import { STEPS, loadPrefs, savePrefs, type Step } from './editor/prefs'
 import { setOrderName } from './editor/order'
+import { clearSharedIdFromUrl, loadSharedDesign, sharedIdFromUrl } from './editor/share'
 import { loadPrintImage } from './editor/images'
 import type { PrintEffect } from './editor/effects'
 import { defaultZone, isPrintOk, pickZone, placeInZone, zoneById } from './editor/zones'
@@ -53,13 +54,18 @@ const STEP_VIEW: Record<Step, View> = { garment: '3d', print: 'pattern', order: 
 /** Панель снизу на телефоне: раскрыта ли на шаге сразу. На шаге «Принт» важнее выкройка. */
 const STEP_SHEET: Record<Step, boolean> = { garment: true, print: false, order: true }
 const UPLOAD_INPUT_ID = 'print-upload'
+/** Открыли сайт по QR-коду с мокапа: номер дизайна в облаке. */
+const sharedId = sharedIdFromUrl()
+const startStep: Step = sharedId ? 'print' : (savedPrefs.step ?? 'garment')
 
 export function App() {
   const t = useT()
   const stepName = useStepName()
-  const [step, setStepState] = useState<Step>(savedPrefs.step ?? 'garment')
-  const [view, setView] = useState<View>(STEP_VIEW[savedPrefs.step ?? 'garment'])
-  const [sheetOpen, setSheetOpen] = useState(STEP_SHEET[savedPrefs.step ?? 'garment'])
+  const [step, setStepState] = useState<Step>(startStep)
+  const [view, setView] = useState<View>(STEP_VIEW[startStep])
+  const [sheetOpen, setSheetOpen] = useState(STEP_SHEET[startStep])
+  /** Дизайн по QR-коду: открывается, открыт или не открылся (сообщение поверх 3D и выкройки). */
+  const [shared, setShared] = useState<'loading' | 'opened' | 'failed' | null>(sharedId ? 'loading' : null)
   const [newOrderOpen, setNewOrderOpen] = useState(false)
   /** Меняется при новом заказе — панель заказа пересоздаётся с пустым номером. */
   const [orderKey, setOrderKey] = useState(0)
@@ -119,6 +125,25 @@ export function App() {
   // Запоминаем футболку, цвет ткани и шаг; при заходе открываем ту же футболку на том же шаге
   useEffect(() => savePrefs({ garmentId, fabricColor, step }), [garmentId, fabricColor, step])
 
+  /** Открыть дизайн из облака: изделие, цвет ткани и принты. */
+  const openShared = async (id: string) => {
+    try {
+      const data = await loadSharedDesign(id)
+      const g = garmentEntry(data.garmentId)
+      if (!g) throw new Error('unknown garment')
+      await changeGarment(g.product, g.kind, g.size)
+      setFabricColor(data.fabricColor)
+      historyDispatch({ type: 'reset', present: data.design })
+      setSelectedId(null)
+      setScaleFrom(null)
+      setShared('opened')
+    } catch {
+      setShared('failed')
+    } finally {
+      clearSharedIdFromUrl()
+    }
+  }
+
   const setStep = (s: Step) => {
     setStepState(s)
     setView(STEP_VIEW[s])
@@ -135,10 +160,15 @@ export function App() {
     setPiece('front')
     setScaleFrom(null)
     clipboard.current = null
+    setShared(null)
     setNewOrderOpen(false)
     setStep('garment')
   }
   useEffect(() => {
+    if (sharedId) {
+      void openShared(sharedId)
+      return
+    }
     const id = savedPrefs.garmentId
     if (id && id !== DEFAULT_GARMENT_ID) {
       const g = garmentEntry(id)
@@ -372,7 +402,7 @@ export function App() {
               inputId={UPLOAD_INPUT_ID}
             />
           )}
-          {step === 'order' && <ExportPanel key={orderKey} design={design} fabricColor={fabricColor} />}
+          {step === 'order' && <ExportPanel key={orderKey} design={design} fabricColor={fabricColor} garmentId={garmentId} />}
         </div>
         <div className="panel-nav">
           {step === 'print' && (
@@ -395,6 +425,16 @@ export function App() {
         </div>
       </aside>
       <div className="work">
+        {shared && (
+          <div className={`share-notice notice${shared === 'failed' ? ' is-error' : ''}`} role="status">
+            <span>{{ loading: t.sharedLoading, opened: t.sharedOpened, failed: t.sharedFailed }[shared]}</span>
+            {shared !== 'loading' && (
+              <button type="button" className="icon-button" onClick={() => setShared(null)} aria-label={t.close}>
+                <span aria-hidden="true" className="icon-text">×</span>
+              </button>
+            )}
+          </div>
+        )}
         <section className={`editor ${paneClass('pattern')}`} aria-label={t.editorLabel}>
           <PieceTabs value={piece} onChange={changePiece} counts={counts} problems={problems} />
           <div className="editor-body">

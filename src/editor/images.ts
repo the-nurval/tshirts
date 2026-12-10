@@ -13,6 +13,8 @@ export interface PrintImage {
   /** Физический размер по умолчанию, мм. */
   defaultWidthMm: number
   defaultHeightMm: number
+  /** Исходный файл — для сохранения дизайна в облако (QR-код на мокапе). */
+  file: File
 }
 
 const images = new Map<string, PrintImage>()
@@ -41,6 +43,7 @@ export async function loadPrintImage(file: File, id: string): Promise<PrintImage
       id, name: file.name, kind: 'png', element, widthPx: w, heightPx: h,
       defaultWidthMm: (w / DEFAULT_PNG_DPI) * MM_PER_INCH,
       defaultHeightMm: (h / DEFAULT_PNG_DPI) * MM_PER_INCH,
+      file,
     }
     images.set(id, img)
     return img
@@ -54,6 +57,7 @@ export async function loadPrintImage(file: File, id: string): Promise<PrintImage
     id, name: file.name, kind: 'svg', element, widthPx, heightPx,
     defaultWidthMm: physW,
     defaultHeightMm: (physW * heightPx) / widthPx,
+    file,
   }
   images.set(id, img)
   return img

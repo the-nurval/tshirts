@@ -11,9 +11,11 @@ import { mockupFileName } from '../editor/mockup'
 import { garmentFacts, printFacts, renderMockupSheet, type SheetText } from '../editor/mockupSheet'
 import type { EffectMode } from '../editor/effects'
 import { usePieceName } from './PieceTabs'
+import { cloudEnabled } from '../config/cloud'
+import { shareDesign } from '../editor/share'
 
 
-export function ExportPanel({ design, fabricColor }: { design: Design; fabricColor: string }) {
+export function ExportPanel({ design, fabricColor, garmentId }: { design: Design; fabricColor: string; garmentId: string }) {
   const t = useT()
   const pieceName = usePieceName()
   const [busy, setBusy] = useState<string | null>(null)
@@ -52,14 +54,26 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
       }
     })
 
+  /** Ссылка для QR-кода: дизайн сохраняется в облако. Не вышло — мокап всё равно делаем, но без QR и с предупреждением. */
+  const qrLink = async () => {
+    if (!cloudEnabled()) return null
+    try {
+      return await shareDesign(design, garmentId, fabricColor)
+    } catch {
+      return null
+    }
+  }
+
   const exportMockup = () =>
     run('mockup', async () => {
-      const blob = await renderMockupSheet(design, fabricColor, sheetText())
+      const link = await qrLink()
+      const blob = await renderMockupSheet(design, fabricColor, sheetText(), link)
       if (!blob) {
         setError(t.exportMockupFailed)
         return
       }
       downloadBlob(blob, mockupFileName())
+      if (cloudEnabled() && !link) setError(t.qrFailed)
     })
 
   /** Текст «куда класть»: по каждому файлу — размер, положение на детали и принты внутри. */
@@ -125,10 +139,12 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
         rendered.push({ piece: p.id, ...file })
       }
       files.push({ name: `placement_${fileTag()}.txt`, data: placementText(rendered) })
-      const sheet = await renderMockupSheet(design, fabricColor, sheetText())
+      const link = await qrLink()
+      const sheet = await renderMockupSheet(design, fabricColor, sheetText(), link)
       if (sheet) files.push({ name: mockupFileName(), data: sheet })
       const zip = await makeZip(files)
       downloadBlob(zip, mockupFileName().replace(/^mockup_/, 'order_').replace(/\.png$/, '.zip'))
+      if (cloudEnabled() && !link) setError(t.qrFailed)
     })
 
   const sheetText = (): SheetText => {
@@ -167,6 +183,7 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
       filesLine: fmt(n === 1 ? t.sheetFilesOne : t.sheetFilesMany, { n }),
       dateLine: now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }),
       noPrints: t.sheetNoPrints,
+      qrTitle: t.qrTitle,
     }
   }
 
@@ -242,6 +259,7 @@ export function ExportPanel({ design, fabricColor }: { design: Design; fabricCol
           {busy === 'mockup' ? t.exportBusy : t.exportMockup}
         </button>
         <span className="field-hint">{t.exportMockupHint}</span>
+        {cloudEnabled() && <span className="field-hint">{t.qrHint}</span>}
       </div>
       {error && <span className="field-error">{error}</span>}
     </section>
