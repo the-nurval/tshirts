@@ -1,6 +1,7 @@
 /**
  * Дизайн по ссылке (QR-код на мокапе): дизайн сохраняется в облако, ссылка открывает его на сайте.
- * В облаке у каждого дизайна папка <id>/: design.json (изделие, цвет ткани, принты) и исходные файлы картинок.
+ * В облаке (Cloudinary, файлы как есть — raw) у дизайна: <id>.json (изделие, цвет ткани, принты, адреса картинок)
+ * и исходные файлы картинок. Перезаписать загруженное публичная загрузка не может.
  * Сохранённое не меняется: правки после открытия по ссылке сохраняются новым мокапом с новым QR-кодом.
  * Номер заказа в облако не отправляем: по ссылке его видел бы любой.
  */
@@ -13,7 +14,8 @@ const FORMAT = 'tshirts-design'
 const VERSION = 1
 /** Параметр адреса с номером дизайна: …/tshirts/?d=<id> */
 export const SHARE_PARAM = 'd'
-const ID_RE = /^[A-Za-z0-9]{10,32}$/
+/** Номер дизайна = public_id файла .json в Cloudinary (без .json); может содержать папку. */
+const ID_RE = /^(?!.*\.\.)[A-Za-z0-9_\-/]{10,100}$/
 const IMAGE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 
 interface SharedFile {
@@ -22,7 +24,7 @@ interface SharedFile {
   garmentId: string
   fabricColor: string
   design: Design
-  images: Record<string, { name: string; kind: 'png' | 'svg'; file: string }>
+  images: Record<string, { name: string; kind: 'png' | 'svg'; url: string }>
 }
 
 export interface SharedDesign {
@@ -61,16 +63,21 @@ export function clearSharedIdFromUrl() {
   window.history.replaceState(null, '', u.toString())
 }
 
-const objectUrl = (path: string) => `${CLOUD.url}/storage/v1/object/${CLOUD.bucket}/${path}`
-const publicUrl = (path: string) => `${CLOUD.url}/storage/v1/object/public/${CLOUD.bucket}/${path}`
+const API = () => `https://api.cloudinary.com/v1_1/${CLOUD.cloudName}/raw/upload`
+const RES_PREFIX = () => `https://res.cloudinary.com/${CLOUD.cloudName}/raw/upload/`
+const designUrl = (id: string) => `${RES_PREFIX()}${id}.json`
 
-async function upload(path: string, body: Blob, type: string) {
-  const res = await fetch(objectUrl(path), {
-    method: 'POST',
-    headers: { apikey: CLOUD.anonKey, Authorization: `Bearer ${CLOUD.anonKey}`, 'Content-Type': type, 'x-upsert': 'false' },
-    body,
-  })
+/** Загрузить файл как есть; вернуть public_id и адрес. */
+async function upload(body: Blob, name: string, publicId?: string): Promise<{ publicId: string; url: string }> {
+  const form = new FormData()
+  form.append('file', body, name)
+  form.append('upload_preset', CLOUD.uploadPreset)
+  if (publicId) form.append('public_id', publicId)
+  const res = await fetch(API(), { method: 'POST', body: form })
   if (!res.ok) throw new ShareError(`upload ${res.status}`)
+  const out = (await res.json()) as { public_id?: string; secure_url?: string }
+  if (!out.public_id || !out.secure_url) throw new ShareError('upload: bad answer')
+  return { publicId: out.public_id, url: out.secure_url }
 }
 
 /** Последнее сохранённое: тот же дизайн второй раз не отправляем (мокап и ZIP подряд — один QR). */
@@ -86,13 +93,13 @@ export async function shareDesign(design: Design, garmentId: string, fabricColor
   for (const imageId of used) {
     const img = getImage(imageId)
     if (!img) continue
-    const file = `${imageId}.${img.kind}`
-    await upload(`${id}/${file}`, img.file, img.kind === 'svg' ? 'image/svg+xml' : 'image/png')
-    images[imageId] = { name: img.name, kind: img.kind, file }
+    const file = `${id}_${imageId}.${img.kind}`
+    const { url } = await upload(img.file, file, file)
+    images[imageId] = { name: img.name, kind: img.kind, url }
   }
   const data: SharedFile = { format: FORMAT, version: VERSION, garmentId, fabricColor, design, images }
-  await upload(`${id}/design.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }), 'application/json')
-  const url = shareUrl(id)
+  const saved = await upload(new Blob([JSON.stringify(data)], { type: 'application/json' }), `${id}.json`, `${id}.json`)
+  const url = shareUrl(saved.publicId.replace(/\.json$/, ''))
   last = { design, garmentId, fabricColor, url }
   return url
 }
@@ -100,7 +107,7 @@ export async function shareDesign(design: Design, garmentId: string, fabricColor
 /** Открыть сохранённый дизайн: картинки загружаются в редактор с теми же номерами. */
 export async function loadSharedDesign(id: string): Promise<SharedDesign> {
   if (!cloudEnabled()) throw new ShareError('cloud not configured')
-  const res = await fetch(publicUrl(`${id}/design.json`))
+  const res = await fetch(designUrl(id))
   if (!res.ok) throw new ShareError(`design ${res.status}`)
   const data = (await res.json()) as SharedFile
   if (data?.format !== FORMAT || typeof data.garmentId !== 'string' || typeof data.fabricColor !== 'string') {
@@ -115,12 +122,13 @@ export async function loadSharedDesign(id: string): Promise<SharedDesign> {
     }))
   }
   for (const [imageId, meta] of Object.entries(data.images ?? {})) {
-    if (!IMAGE_ID_RE.test(imageId) || !/^[A-Za-z0-9_-]+\.(png|svg)$/.test(meta.file)) continue
-    const r = await fetch(publicUrl(`${id}/${meta.file}`))
+    // картинки берём только из нашего облака
+    if (!IMAGE_ID_RE.test(imageId) || typeof meta?.url !== 'string' || !meta.url.startsWith(RES_PREFIX())) continue
+    const r = await fetch(meta.url)
     if (!r.ok) throw new ShareError(`image ${r.status}`)
     const blob = await r.blob()
     const type = meta.kind === 'svg' ? 'image/svg+xml' : 'image/png'
-    await loadPrintImage(new File([blob], meta.name || meta.file, { type }), imageId)
+    await loadPrintImage(new File([blob], meta.name || `${imageId}.${meta.kind}`, { type }), imageId)
   }
   // принты без картинки не показываем
   for (const p of PRINT_PIECE_IDS) design[p] = design[p].filter((it) => getImage(it.imageId))
