@@ -6,7 +6,7 @@
     "size": "XS",
     "fit": "oversize",
     "chestHalf": 540.0,
-    "sleeveBicepHalf": 212.2
+    "sleeveBicepHalf": 209.0
   },
   {
     "id": "men_s",
@@ -15,7 +15,7 @@
     "size": "S",
     "fit": "oversize",
     "chestHalf": 560.0,
-    "sleeveBicepHalf": 220.0
+    "sleeveBicepHalf": 216.8
   },
   {
     "id": "men_m",
@@ -24,7 +24,7 @@
     "size": "M",
     "fit": "oversize",
     "chestHalf": 580.0,
-    "sleeveBicepHalf": 227.9
+    "sleeveBicepHalf": 224.6
   },
   {
     "id": "men_l",
@@ -33,7 +33,7 @@
     "size": "L",
     "fit": "oversize",
     "chestHalf": 600.0,
-    "sleeveBicepHalf": 235.8
+    "sleeveBicepHalf": 232.3
   },
   {
     "id": "men_xl",
@@ -42,7 +42,7 @@
     "size": "XL",
     "fit": "oversize",
     "chestHalf": 620.0,
-    "sleeveBicepHalf": 243.6
+    "sleeveBicepHalf": 240.0
   },
   {
     "id": "women_xs",
