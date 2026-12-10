@@ -13,8 +13,8 @@ if [ $# -gt 0 ]; then NAMES=("$@"); else
   NAMES=(); for f in tools/garment/measurements/*.json; do NAMES+=("$(basename "$f" .json)"); done
 fi
 
-# Тела-манекены (см. tools/garment/bodies/README.md). Мужские модели на сайте собраны на аватаре CLO
-# из купленного файла — он не в репозитории (лицензия), путь задаётся BODY_MEN; без него — тело MakeHuman.
+# Тела-манекены (см. tools/garment/bodies/README.md) — для моделей, которые собираются симуляцией (женские;
+# мужские с TEE_SIM=1). Аватар CLO из купленного файла не в репозитории (лицензия), путь — BODY_MEN; без него — MakeHuman.
 BODY_MEN="${BODY_MEN:-tools/garment/bodies/mh_men.npz}"
 BODY_WOMEN="${BODY_WOMEN:-tools/garment/bodies/mh_women.npz}"
 export SPACING="${SPACING:-6}" SEW_EXTRA="${SEW_EXTRA:-15}" SETTLE_FRAMES="${SETTLE_FRAMES:-60}"
@@ -22,17 +22,23 @@ export CRINKLE_ITERS="${CRINKLE_ITERS:-40}" SEAM_TANGENT="${SEAM_TANGENT:-0}"
 
 build_one() {
   local name="$1" preview=() body="$BODY_MEN" glb="public/models/tshirt_$name.glb" girth=0
-  # мужской свитшот — готовая модель из CLO (tools/garment/clo_import.py), путь к OBJ — CLO_SWEATSHIRT_OBJ;
-  # SWEAT_SIM=1 — собрать по-старому, симуляцией по меркам
-  case "$name" in sweatshirt_men_*) if [ "${SWEAT_SIM:-0}" != 1 ]; then
-    if [ -z "${CLO_SWEATSHIRT_OBJ:-}" ]; then echo "$name: пропущен (нужен CLO_SWEATSHIRT_OBJ)"; return 0; fi
+  # мужские свитшот и футболка — готовые модели из CLO (tools/garment/clo_import.py), пути к OBJ —
+  # CLO_SWEATSHIRT_OBJ и CLO_TSHIRT_OBJ (в репозиторий не кладём); SWEAT_SIM=1 / TEE_SIM=1 — собрать по-старому,
+  # симуляцией по меркам
+  local clo_obj="" clo_glb=""
+  case "$name" in
+    sweatshirt_men_*) [ "${SWEAT_SIM:-0}" != 1 ] && clo_obj="${CLO_SWEATSHIRT_OBJ:--}" clo_glb="public/models/$name.glb";;
+    men_*) [ "${TEE_SIM:-0}" != 1 ] && clo_obj="${CLO_TSHIRT_OBJ:--}" clo_glb="public/models/tshirt_$name.glb";;
+  esac
+  if [ -n "$clo_obj" ]; then
+    if [ "$clo_obj" = - ]; then echo "$name: пропущен (нужен путь к OBJ из CLO)"; return 0; fi
     local chest; chest=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['chestHalf'])" "tools/garment/measurements/$name.json")
-    "$BPY_PYTHON" tools/garment/clo_import.py "$CLO_SWEATSHIRT_OBJ" "$name" "$chest" "/tmp/clo_$name.glb" \
+    "$BPY_PYTHON" tools/garment/clo_import.py "$clo_obj" "$name" "$chest" "/tmp/clo_$name.glb" \
       "src/config/garments/$name.json" > "${LOGDIR:-/tmp}/build_$name.log" 2>&1 \
-      && node tools/garment/slim.mjs "/tmp/clo_$name.glb" "public/models/$name.glb" \
+      && node tools/garment/slim.mjs "/tmp/clo_$name.glb" "$clo_glb" \
       || { echo "ОШИБКА $name, лог: ${LOGDIR:-/tmp}/build_$name.log"; return 1; }
     echo "$name: из CLO"; return 0
-  fi;; esac
+  fi
   # женское тело шире изделия в бёдрах — ниже талии подгоняем его под обхват изделия (96%)
   case "$name" in *women_*) body="$BODY_WOMEN"; girth="${GIRTH_EASE_WOMEN:-0.96}";; esac
   case "$name" in sweatshirt_*) glb="public/models/$name.glb";; esac

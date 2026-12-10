@@ -6,8 +6,9 @@
 Как устроен OBJ из CLO: каждая деталь — блок граней после `usemtl`; ткань двусторонняя, поэтому у детали
 три блока подряд: лицевая сторона, изнанка и узкая полоска по краю (толщина). Берём лицевую сторону.
 Развёртка (vt) у CLO — это сама выкройка в одном масштабе для всех деталей, поэтому форму деталей и
-положение принта берём прямо из неё. Детали опознаются по номеру блока (--map), по умолчанию — свитшот
-из образца (перед 9, спинка 6, рукава 0/3, манжеты 12/18, рибана низа 15, горловина 21+24).
+положение принта берём прямо из неё. Детали опознаются по номеру блока (--map). По умолчанию — по id:
+свитшот (sweatshirt_*) — перед 9, спинка 6, рукава 0/3, манжеты 12/18, рибана низа 15, горловина 21+24;
+футболка — перед 3, спинка 0, рукава 15/12, горловина 6+9.
 
 Масштаб: полуобхват груди образца (ширина переда по выкройке) приводится к chestHalf; остальные
 размеры строятся пропорционально — модель и выкройки целиком масштабируются тем же коэффициентом.
@@ -23,6 +24,7 @@ import bpy  # noqa: I001
 import bmesh
 import numpy as np
 
+TSHIRT_MAP = {"front": [3], "back": [0], "sleeve_left": [15], "sleeve_right": [12], "neck": [6, 9]}
 DEFAULT_MAP = {"front": [9], "back": [6], "sleeve_left": [0], "sleeve_right": [3], "cuff_left": [12],
                "cuff_right": [18], "hem_rib": [15], "neck": [21, 24]}
 NAMES = {"front": "Перед", "back": "Спинка", "sleeve_left": "Рукав левый", "sleeve_right": "Рукав правый",
@@ -104,7 +106,8 @@ def resample(pts, step):
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     obj, gid, chest_half, out_glb, out_json = Path(argv[0]), argv[1], float(argv[2]), Path(argv[3]), Path(argv[4])
-    pmap = dict(DEFAULT_MAP)
+    product = "sweatshirt" if gid.startswith("sweatshirt") else "tshirt"
+    pmap = dict(DEFAULT_MAP if product == "sweatshirt" else TSHIRT_MAP)
     if "--map" in argv:
         pmap = {k: [int(x) for x in v.split("+")] for k, v in
                 (kv.split("=") for kv in argv[argv.index("--map") + 1].split(","))}
@@ -116,9 +119,16 @@ def main():
     u_front = VT[np.unique(FT[fr])]
     k = chest_half / REF_CHEST_HALF
     # ширина груди — ширина переда на 35% высоты от верха (у спущенного плеча верх детали шире груди)
-    v_lvl = u_front[:, 1].max() - 0.35 * np.ptp(u_front[:, 1])
-    band = u_front[np.abs(u_front[:, 1] - v_lvl) < 0.004]
-    mm_per_uv = REF_CHEST_HALF / np.ptp(band[:, 0]) * k
+    if product == "sweatshirt":
+        v_lvl = u_front[:, 1].max() - 0.35 * np.ptp(u_front[:, 1])
+        band = u_front[np.abs(u_front[:, 1] - v_lvl) < 0.004]
+        chest_uv = np.ptp(band[:, 0])
+    else:
+        # у футболки плечо не спущено: грудь — наибольшая ширина переда от подмышки до подмышки (30–50% высоты)
+        top_v, h_v = u_front[:, 1].max(), np.ptp(u_front[:, 1])
+        chest_uv = max(np.ptp(b[:, 0]) for f in np.linspace(0.30, 0.50, 41)
+                       if len(b := u_front[np.abs(u_front[:, 1] - (top_v - f * h_v)) < 0.003]) > 2)
+    mm_per_uv = REF_CHEST_HALF / chest_uv * k
     allp = sel(sum(pmap.values(), []))  # строчки (нитки) без развёртки в счёт не идут
     e3 = np.linalg.norm(V[F[allp, 0]] - V[F[allp, 1]], axis=1)
     e2 = np.linalg.norm(VT[FT[allp, 0]] - VT[FT[allp, 1]], axis=1)
@@ -204,15 +214,19 @@ def main():
 
     pc = {p["id"]: p for p in pieces}
     sl = pc["sleeve_left"]
-    meas = {"kind": "men", "product": "sweatshirt", "size": gid.split("_")[-1].upper(), "fit": "oversize",
+    meas = {"kind": "men", "product": product, "size": gid.split("_")[-1].upper(), "fit": "oversize",
             "comment": "Модель и выкройки — из образца CLO (tools/garment/clo_import.py), размер M; "
                        "остальные размеры — пропорционально по полуобхвату груди.",
             "source": "clo", "chestHalf": chest_half, "bodyLength": pc["front"]["heightMm"],
             "sleeveLength": round(sl["landmarks"]["cuffCenter"][1] - sl["landmarks"]["capTop"][1], 1),
-            "sleeveBicepHalf": round(sl["widthMm"] / 2, 1),
-            "cuffLength": pc["cuff_left"]["widthMm"], "cuffHeight": pc["cuff_left"]["heightMm"],
-            "hemRibLength": pc["hem_rib"]["widthMm"], "hemRibHeight": pc["hem_rib"]["heightMm"]}
-    cfg = {"kind": "men", "product": "sweatshirt", "size": meas["size"], "fit": "oversize", "units": "mm",
+            "sleeveBicepHalf": round(sl["widthMm"] / 2, 1)}
+    if "cuff_left" in pc:
+        meas |= {"cuffLength": pc["cuff_left"]["widthMm"], "cuffHeight": pc["cuff_left"]["heightMm"]}
+    if "hem_rib" in pc:
+        meas |= {"hemRibLength": pc["hem_rib"]["widthMm"], "hemRibHeight": pc["hem_rib"]["heightMm"]}
+    if "neck" in pc:
+        meas |= {"neckRibLength": pc["neck"]["widthMm"], "neckRibHeight": pc["neck"]["heightMm"]}
+    cfg = {"kind": "men", "product": product, "size": meas["size"], "fit": "oversize", "units": "mm",
            "comment": "Сгенерировано tools/garment/clo_import.py. Координаты в мм от левого верхнего угла габарита "
                       "детали; ось y вниз.",
            "measurements": meas, "pieces": pieces}
