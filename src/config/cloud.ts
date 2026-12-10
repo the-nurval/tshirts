@@ -6,7 +6,7 @@
  */
 export const CLOUD = {
   cloudName: 'zxb2abfr',
-  uploadPreset: 'tshirts_designs',
+  uploadPreset: 'tshirts_design',
 }
 
 export const cloudEnabled = () => Boolean(CLOUD.cloudName && CLOUD.uploadPreset)

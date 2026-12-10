@@ -75,8 +75,10 @@ async function upload(body: Blob, name: string, publicId?: string): Promise<{ pu
   if (publicId) form.append('public_id', publicId)
   const res = await fetch(API(), { method: 'POST', body: form })
   if (!res.ok) throw new ShareError(`upload ${res.status}`)
-  const out = (await res.json()) as { public_id?: string; secure_url?: string }
+  const out = (await res.json()) as { public_id?: string; secure_url?: string; existing?: boolean }
   if (!out.public_id || !out.secure_url) throw new ShareError('upload: bad answer')
+  // такое имя уже занято (старое не перезаписывается) — это был бы чужой файл
+  if (out.existing) throw new ShareError('upload: name taken')
   return { publicId: out.public_id, url: out.secure_url }
 }
 
