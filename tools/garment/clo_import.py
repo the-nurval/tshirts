@@ -8,8 +8,8 @@
 Развёртка (vt) у CLO — это сама выкройка в одном масштабе для всех деталей, поэтому форму деталей и
 положение принта берём прямо из неё. Детали опознаются по номеру блока (--map). По умолчанию — по id:
 свитшот (sweatshirt_*) — перед 9, спинка 6, рукава 0/3, манжеты 12/18, рибана низа 15, горловина 21+24;
-футболка (образец OBJ_2, прямой мужской крой) — перед 21, спинка 18, рукава 12/15, горловина 0+9 (два слоя
-рибаны); блоки 3 и 6 — тесьма по спинке изнутри, не берём.
+футболка (образец OBJ_2, прямой мужской крой) — перед 21, спинка 18, рукава 12/15, горловина 0+9+3+6 (рибана
+из двух частей — перед 0/9 и спинка 3/6, каждая в два слоя).
 
 Масштаб: полуобхват груди образца (ширина переда по выкройке) приводится к chestHalf; остальные
 размеры строятся пропорционально — модель и выкройки целиком масштабируются тем же коэффициентом.
@@ -25,7 +25,7 @@ import bpy  # noqa: I001
 import bmesh
 import numpy as np
 
-TSHIRT_MAP = {"front": [21], "back": [18], "sleeve_left": [12], "sleeve_right": [15], "neck": [0, 9]}
+TSHIRT_MAP = {"front": [21], "back": [18], "sleeve_left": [12], "sleeve_right": [15], "neck": [0, 9, 3, 6]}
 DEFAULT_MAP = {"front": [9], "back": [6], "sleeve_left": [0], "sleeve_right": [3], "cuff_left": [12],
                "cuff_right": [18], "hem_rib": [15], "neck": [21, 24]}
 NAMES = {"front": "Перед", "back": "Спинка", "sleeve_left": "Рукав левый", "sleeve_right": "Рукав правый",
@@ -226,7 +226,9 @@ def main():
     if "hem_rib" in pc:
         meas |= {"hemRibLength": pc["hem_rib"]["widthMm"], "hemRibHeight": pc["hem_rib"]["heightMm"]}
     if "neck" in pc:
-        meas |= {"neckRibLength": pc["neck"]["widthMm"], "neckRibHeight": pc["neck"]["heightMm"]}
+        # рибана в два слоя (4 блока: две части × 2 слоя) — длина по одному слою
+        layers = 2 if len(pmap["neck"]) == 4 else 1
+        meas |= {"neckRibLength": round(pc["neck"]["widthMm"] / layers, 1), "neckRibHeight": pc["neck"]["heightMm"]}
     cfg = {"kind": "men", "product": product, "size": meas["size"], "fit": "oversize", "units": "mm",
            "comment": "Сгенерировано tools/garment/clo_import.py. Координаты в мм от левого верхнего угла габарита "
                       "детали; ось y вниз.",

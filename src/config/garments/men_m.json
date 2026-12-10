@@ -16,7 +16,7 @@
     "bodyLength": 797.2,
     "sleeveLength": 230.2,
     "sleeveBicepHalf": 224.6,
-    "neckRibLength": 569.8,
+    "neckRibLength": 473.4,
     "neckRibHeight": 22.7
   },
   "pieces": [
@@ -7837,7 +7837,7 @@
       "name": "Горловина",
       "material": "neck",
       "printable": false,
-      "widthMm": 569.8,
+      "widthMm": 946.9,
       "heightMm": 22.7,
       "outline": [
         [
@@ -7845,11 +7845,11 @@
           0.0
         ],
         [
-          569.8,
+          946.9,
           0.0
         ],
         [
-          569.8,
+          946.9,
           22.7
         ],
         [
