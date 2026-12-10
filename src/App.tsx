@@ -8,6 +8,7 @@ import { ExportPanel } from './components/ExportPanel'
 import { GarmentPicker } from './components/GarmentPicker'
 import { EditorToolbar } from './components/EditorToolbar'
 import { ShortcutsDialog } from './components/ShortcutsDialog'
+import { NewOrderDialog, Stepper, ViewSwitch, useStepName, type View } from './components/Steps'
 import {
   DEFAULT_GARMENT_ID,
   activeGarment,
@@ -31,7 +32,8 @@ import {
   type PrintPieceId,
 } from './editor/design'
 import { historyReducer, initHistory } from './editor/history'
-import { loadPrefs, savePrefs } from './editor/prefs'
+import { STEPS, loadPrefs, savePrefs, type Step } from './editor/prefs'
+import { setOrderName } from './editor/order'
 import { loadPrintImage } from './editor/images'
 import type { PrintEffect } from './editor/effects'
 import { defaultZone, isPrintOk, pickZone, placeInZone, zoneById } from './editor/zones'
@@ -46,8 +48,21 @@ const NUDGE_BIG_MM = 10
 
 const savedPrefs = loadPrefs()
 
+/** Что показывать крупно на каждом шаге (телефон и планшет). */
+const STEP_VIEW: Record<Step, View> = { garment: '3d', print: 'pattern', order: '3d' }
+/** Панель снизу на телефоне: раскрыта ли на шаге сразу. На шаге «Принт» важнее выкройка. */
+const STEP_SHEET: Record<Step, boolean> = { garment: true, print: false, order: true }
+const UPLOAD_INPUT_ID = 'print-upload'
+
 export function App() {
   const t = useT()
+  const stepName = useStepName()
+  const [step, setStepState] = useState<Step>(savedPrefs.step ?? 'garment')
+  const [view, setView] = useState<View>(STEP_VIEW[savedPrefs.step ?? 'garment'])
+  const [sheetOpen, setSheetOpen] = useState(STEP_SHEET[savedPrefs.step ?? 'garment'])
+  const [newOrderOpen, setNewOrderOpen] = useState(false)
+  /** Меняется при новом заказе — панель заказа пересоздаётся с пустым номером. */
+  const [orderKey, setOrderKey] = useState(0)
   const [fabricColor, setFabricColor] = useState(savedPrefs.fabricColor ?? '#ffffff')
   const [history, historyDispatch] = useReducer(historyReducer, emptyDesign, initHistory)
   const design = history.present
@@ -101,8 +116,28 @@ export function App() {
     }
   }
 
-  // Запоминаем футболку и цвет ткани; при заходе открываем ту же футболку
-  useEffect(() => savePrefs({ garmentId, fabricColor }), [garmentId, fabricColor])
+  // Запоминаем футболку, цвет ткани и шаг; при заходе открываем ту же футболку на том же шаге
+  useEffect(() => savePrefs({ garmentId, fabricColor, step }), [garmentId, fabricColor, step])
+
+  const setStep = (s: Step) => {
+    setStepState(s)
+    setView(STEP_VIEW[s])
+    setSheetOpen(STEP_SHEET[s])
+  }
+  const stepIndex = STEPS.indexOf(step)
+
+  /** Новый заказ: принты и номер заказа — с чистого листа, изделие и цвет остаются. */
+  const startNewOrder = () => {
+    historyDispatch({ type: 'reset', present: emptyDesign })
+    setOrderName('')
+    setOrderKey((k) => k + 1)
+    setSelectedId(null)
+    setPiece('front')
+    setScaleFrom(null)
+    clipboard.current = null
+    setNewOrderOpen(false)
+    setStep('garment')
+  }
   useEffect(() => {
     const id = savedPrefs.garmentId
     if (id && id !== DEFAULT_GARMENT_ID) {
@@ -286,72 +321,131 @@ export function App() {
     Object.entries(design).map(([k, v]) => [k, v.some((it) => !isPrintOk(it))]),
   ) as Record<PrintPieceId, boolean>
 
+  const secondary: View = view === '3d' ? 'pattern' : '3d'
+  const paneClass = (v: View) => (v === view ? 'is-main' : 'is-secondary')
+
   return (
     <div className="app">
-      <aside className="panel">
+      <header className="topbar">
         <h1 className="app-title">{t.appTitle}</h1>
-        <GarmentPicker
-          currentId={garmentId}
-          loading={garmentLoading}
-          scaleFrom={hasPrints ? scaleFrom : null}
-          onChange={changeGarment}
-          onScale={scalePrints}
-          onDismissScale={() => setScaleFrom(null)}
-        />
-        <PrintPanel piece={piece} selected={selected} onUpload={upload} onDelete={deleteSelected} onZone={moveToZone} onEffect={setEffect} onPatch={patchSelected} fabricColor={fabricColor} />
-        <section className="card">
-          <h2 className="card-title">{t.fabricSection}</h2>
-          <FabricColorControl value={fabricColor} onChange={setFabricColor} />
-        </section>
-        <ExportPanel design={design} fabricColor={fabricColor} />
+        <Stepper value={step} onChange={setStep} />
+        <ViewSwitch value={view} onChange={setView} />
+        <button type="button" className="button new-order" onClick={() => setNewOrderOpen(true)} title={t.newOrder}>
+          <span className="new-order-text">{t.newOrder}</span>
+          <span className="new-order-icon icon-text" aria-hidden="true">+</span>
+          <span className="visually-hidden new-order-label">{t.newOrder}</span>
+        </button>
+      </header>
+      <aside className="panel" data-open={sheetOpen}>
+        <button type="button" className="sheet-head" aria-expanded={sheetOpen} onClick={() => setSheetOpen((v) => !v)}>
+          <span className="sheet-grip" aria-hidden="true" />
+          <span className="sheet-title">{stepName(step)}</span>
+          <span className="visually-hidden">{sheetOpen ? t.sheetCollapse : t.sheetExpand}</span>
+        </button>
+        <div className="panel-body">
+          {step === 'garment' && (
+            <>
+              <GarmentPicker
+                currentId={garmentId}
+                loading={garmentLoading}
+                scaleFrom={hasPrints ? scaleFrom : null}
+                onChange={changeGarment}
+                onScale={scalePrints}
+                onDismissScale={() => setScaleFrom(null)}
+              />
+              <section className="card">
+                <h2 className="card-title">{t.fabricSection}</h2>
+                <FabricColorControl value={fabricColor} onChange={setFabricColor} />
+              </section>
+            </>
+          )}
+          {step === 'print' && (
+            <PrintPanel
+              piece={piece}
+              selected={selected}
+              onUpload={upload}
+              onDelete={deleteSelected}
+              onZone={moveToZone}
+              onEffect={setEffect}
+              onPatch={patchSelected}
+              fabricColor={fabricColor}
+              inputId={UPLOAD_INPUT_ID}
+            />
+          )}
+          {step === 'order' && <ExportPanel key={orderKey} design={design} fabricColor={fabricColor} />}
+        </div>
+        <div className="panel-nav">
+          {step === 'print' && (
+            <label htmlFor={UPLOAD_INPUT_ID} className="button button-primary sheet-upload">
+              {t.uploadShort}
+            </label>
+          )}
+          {stepIndex > 0 && (
+            <button type="button" className="button nav-back" onClick={() => setStep(STEPS[stepIndex - 1])}>
+              <span className="nav-arrow" aria-hidden="true">←</span>
+              <span className="nav-text">{t.back}</span>
+              <span className="visually-hidden nav-label">{t.back}</span>
+            </button>
+          )}
+          {stepIndex < STEPS.length - 1 && (
+            <button type="button" className="button button-primary nav-next" onClick={() => setStep(STEPS[stepIndex + 1])}>
+              {t.next}
+            </button>
+          )}
+        </div>
       </aside>
-      <section className="editor" aria-label={t.editorLabel}>
-        <PieceTabs value={piece} onChange={changePiece} counts={counts} problems={problems} />
-        <div className="editor-body">
-          <PatternEditor
-            piece={piece}
+      <div className="work">
+        <section className={`editor ${paneClass('pattern')}`} aria-label={t.editorLabel}>
+          <PieceTabs value={piece} onChange={changePiece} counts={counts} problems={problems} />
+          <div className="editor-body">
+            <PatternEditor
+              piece={piece}
+              garmentId={garmentId}
+              items={design[piece]}
+              fabricColor={fabricColor}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              dispatch={dispatch}
+              onCommit={commit}
+              zoneLabel={zoneLabel}
+            />
+            <EditorToolbar
+              canUndo={canUndo}
+              canRedo={canRedo}
+              onUndo={undo}
+              onRedo={redo}
+              onShortcuts={() => setShortcutsOpen(true)}
+            />
+          </div>
+          <div className="editor-hint">
+            {t.editorHint}
+            <span className="only-keyboard">{t.editorHintKeys}</span>
+          </div>
+          {secondary === 'pattern' && <button type="button" className="pip-cover" onClick={() => setView('pattern')} aria-label={t.swapViews} />}
+        </section>
+        <main className={`stage ${paneClass('3d')}`}>
+          <Viewer3D
+            color={fabricColor}
             garmentId={garmentId}
-            items={design[piece]}
-            fabricColor={fabricColor}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            dispatch={dispatch}
-            onCommit={commit}
-            zoneLabel={zoneLabel}
+            design={design}
+            drag={{
+              onPick: (p, id) => {
+                setPiece(p)
+                setSelectedId(id)
+              },
+              onMove: (p, id, cx, cy) => {
+                const it = design[p].find((i) => i.id === id)
+                if (!it) return
+                dispatch({ type: 'update', piece: p, id, patch: { cx, cy, zoneId: pickZone(p, { ...it, cx, cy }) } }, { gesture: true })
+              },
+              onEnd: commit,
+            }}
           />
-          <EditorToolbar
-            canUndo={canUndo}
-            canRedo={canRedo}
-            onUndo={undo}
-            onRedo={redo}
-            onShortcuts={() => setShortcutsOpen(true)}
-          />
-        </div>
-        <div className="editor-hint">
-          {t.editorHint}
-          <span className="only-keyboard">{t.editorHintKeys}</span>
-        </div>
-      </section>
-      <main className="stage">
-        <Viewer3D
-          color={fabricColor}
-          garmentId={garmentId}
-          design={design}
-          drag={{
-            onPick: (p, id) => {
-              setPiece(p)
-              setSelectedId(id)
-            },
-            onMove: (p, id, cx, cy) => {
-              const it = design[p].find((i) => i.id === id)
-              if (!it) return
-              dispatch({ type: 'update', piece: p, id, patch: { cx, cy, zoneId: pickZone(p, { ...it, cx, cy }) } }, { gesture: true })
-            },
-            onEnd: commit,
-          }}
-        />
-      </main>
+          {secondary === '3d' && <button type="button" className="pip-cover" onClick={() => setView('3d')} aria-label={t.swapViews} />}
+        </main>
+      </div>
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+      {newOrderOpen && <NewOrderDialog onConfirm={startNewOrder} onClose={() => setNewOrderOpen(false)} />}
     </div>
   )
 }

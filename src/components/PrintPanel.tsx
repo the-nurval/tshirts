@@ -17,9 +17,11 @@ interface Props {
   onEffect: (effect: PrintEffect | null) => void
   onPatch: (patch: Partial<PrintItem>, coalesce?: string) => void
   fabricColor: string
+  /** id поля выбора файла — чтобы кнопка «Загрузить» могла быть и вне панели */
+  inputId?: string
 }
 
-export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, onPatch, fabricColor }: Props) {
+export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, onPatch, fabricColor, inputId }: Props) {
   const t = useT()
   const pieceName = usePieceName()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -46,6 +48,7 @@ export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffe
         </button>
         <input
           ref={inputRef}
+          id={inputId}
           type="file"
           accept="image/png,image/svg+xml,.png,.svg"
           multiple

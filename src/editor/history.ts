@@ -24,6 +24,8 @@ export type HistoryAction =
   | { type: 'redo' }
   /** Пересчёт всей истории (смена футболки): сама смена шагом не считается. */
   | { type: 'map'; fn: (d: Design) => Design }
+  /** Новый заказ: всё с чистого листа, отменить нельзя. */
+  | { type: 'reset'; present: Design }
 
 export function initHistory(present: Design): History {
   return { past: [], present, future: [], gestureStart: null, last: null }
@@ -69,6 +71,8 @@ export function historyReducer(h: History, a: HistoryAction): History {
       if (!h.future.length || h.gestureStart) return h
       return { past: push(h.past, h.present), present: h.future[0], future: h.future.slice(1), gestureStart: null, last: null }
     }
+    case 'reset':
+      return initHistory(a.present)
     case 'map':
       return {
         past: h.past.map(a.fn),

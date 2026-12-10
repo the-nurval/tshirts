@@ -1,0 +1,78 @@
+import { useEffect, useRef } from 'react'
+import { useT } from '../i18n'
+import { STEPS, type Step } from '../editor/prefs'
+
+export type View = '3d' | 'pattern'
+
+export function useStepName() {
+  const t = useT()
+  return (s: Step) => ({ garment: t.stepGarment, print: t.stepPrint, order: t.stepOrder })[s]
+}
+
+/** Шаги заказа сверху: все кликабельны, пройденные — с галочкой. */
+export function Stepper({ value, onChange }: { value: Step; onChange: (s: Step) => void }) {
+  const t = useT()
+  const name = useStepName()
+  const current = STEPS.indexOf(value)
+  return (
+    <nav className="stepper" aria-label={t.stepsLabel}>
+      <ol>
+        {STEPS.map((s, i) => (
+          <li key={s}>
+            <button
+              type="button"
+              className="step"
+              aria-current={s === value ? 'step' : undefined}
+              data-done={i < current || undefined}
+              onClick={() => onChange(s)}
+            >
+              <span className="step-num" aria-hidden="true">{i < current ? '✓' : i + 1}</span>
+              <span className="step-name">{name(s)}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  )
+}
+
+/** 3D или выкройка — что показывать крупно (телефон и планшет). */
+export function ViewSwitch({ value, onChange }: { value: View; onChange: (v: View) => void }) {
+  const t = useT()
+  return (
+    <div className="segmented view-switch" role="group" aria-label={t.viewSwitch}>
+      {(['3d', 'pattern'] as const).map((v) => (
+        <button key={v} type="button" className="segment" aria-pressed={v === value} onClick={() => onChange(v)}>
+          {v === '3d' ? t.view3d : t.viewPattern}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Подтверждение «Новый заказ». */
+export function NewOrderDialog({ onConfirm, onClose }: { onConfirm: () => void; onClose: () => void }) {
+  const t = useT()
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current!
+    d.showModal()
+    return () => d.close()
+  }, [])
+  return (
+    <dialog ref={ref} className="dialog dialog-small" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+      <div className="dialog-body">
+        <h2 className="card-title">{t.newOrderTitle}</h2>
+        <p className="dialog-text">{t.newOrderText}</p>
+        <div className="dialog-actions">
+          <button type="button" className="button" onClick={onClose}>
+            {t.cancel}
+          </button>
+          <button type="button" className="button button-primary" onClick={onConfirm}>
+            {t.newOrderConfirm}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  )
+}

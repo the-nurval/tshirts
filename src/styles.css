@@ -54,75 +54,389 @@ h2 {
   margin: 0;
 }
 
-/* ---------- Раскладка
-   Телефон: 3D сверху, выкройка посередине, панель снизу (без прокрутки страницы — жесты уходят в 3D и выкройку).
-   Планшет (от 768 px): панель слева, справа выкройка над 3D.
-   Десктоп (от 1200 px): панель | выкройка | 3D. */
+/* ---------- Раскладка (шаги «Изделие → Принт → Заказ»)
+   Сверху строка с шагами. Рабочая область — 3D и выкройка.
+   Телефон: одно из двух на весь экран (переключатель сверху), настройки шага — в шторке снизу.
+   Планшет (от 768 px): настройки слева; крупно одно, второе — маленьким окном в углу (нажал — поменялись).
+   Десктоп (от 1200 px): настройки | выкройка | 3D. */
 .app {
   display: grid;
   height: 100dvh;
   grid-template-columns: 100%;
-  grid-template-rows: 30dvh minmax(0, 1fr) auto;
-  grid-template-areas: 'stage' 'editor' 'panel';
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'top' 'work' 'panel';
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Верхняя строка */
+.topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  min-width: 0;
+}
+.topbar .app-title {
+  display: none;
+}
+.stepper {
+  flex: 1;
+  min-width: 0;
+}
+.stepper ol {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--control-radius);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.step:hover {
+  background: var(--bg);
+}
+.step:focus-visible,
+.segment:focus-visible,
+.sheet-head:focus-visible,
+.pip-cover:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.step-num {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.step[data-done] .step-num {
+  border-color: var(--text-muted);
+}
+.step[aria-current='step'] {
+  color: var(--text);
+  font-weight: 500;
+}
+.step[aria-current='step'] .step-num {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--surface);
+}
+/* На телефоне — только номера шагов: название текущего шага написано в шторке снизу */
+.step-name {
+  display: none;
+}
+
+/* Переключатель «3D | Выкройка»: обёртка 12 px, отступ 4 → кнопки 8 px */
+.segmented {
+  flex: none;
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: calc(var(--control-radius) + var(--space-1));
+  background: var(--bg);
+}
+.segment {
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--control-radius);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.segment[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.new-order {
+  flex: none;
+  width: var(--control-height);
+  padding: 0;
+}
+.new-order-text {
+  display: none;
+}
+
+/* Рабочая область: 3D и выкройка лежат друг на друге, видно одно */
+.work {
+  grid-area: work;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+.work > .editor,
+.work > .stage {
+  position: absolute;
+  inset: 0;
+}
+.work > .is-secondary {
+  visibility: hidden;
+}
+.work > .is-main {
+  z-index: 1;
+}
+.pip-cover {
+  display: none;
 }
 
 .stage {
-  grid-area: stage;
   min-height: 0;
   min-width: 0;
   background: var(--stage-bg);
 }
 
 .editor {
-  grid-area: editor;
   min-height: 0;
   min-width: 0;
 }
 
+/* Настройки шага. На телефоне — шторка снизу: строка с названием шага и кнопками, по нажатию раскрывается. */
 .panel {
   grid-area: panel;
   min-height: 0;
-  max-height: 28dvh;
-  overflow-y: auto;
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'head nav' 'body body';
+  border-top: 1px solid var(--border);
+  border-radius: var(--card-radius) var(--card-radius) 0 0;
+  background: var(--surface);
+  box-shadow: 0 -4px 16px rgb(0 0 0 / 0.06);
+  z-index: 2;
+}
+.sheet-head {
+  grid-area: head;
   display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  border-radius: var(--card-radius) 0 0 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sheet-grip {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: center / 12px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 7l5-5 5 5' fill='none' stroke='%236b6b66' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  transition: transform 0.15s;
+}
+.panel[data-open='true'] .sheet-grip {
+  transform: rotate(180deg);
+}
+.sheet-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel-body {
+  grid-area: body;
+  display: none;
   flex-direction: column;
   gap: var(--space-3);
-  border-top: 1px solid var(--border);
+  max-height: 45dvh;
+  overflow-y: auto;
+  padding: 0 var(--space-4) var(--space-4);
 }
-.panel .app-title {
+.panel[data-open='true'] .panel-body {
+  display: flex;
+}
+.panel-nav {
+  grid-area: nav;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+}
+.panel-nav .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  padding: 0 var(--space-4);
+}
+.panel-nav .nav-back {
+  width: var(--control-height);
+  padding: 0;
+}
+.nav-text {
   display: none;
 }
 
 @media (min-width: 768px) {
   .app {
     grid-template-columns: var(--panel-width) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: 'panel editor' 'panel stage';
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'top top' 'panel work';
   }
-  .panel {
-    max-height: none;
-    padding: var(--space-6) var(--space-4);
+  .topbar {
     gap: var(--space-4);
+    padding: var(--space-2) var(--space-4);
+  }
+  .step-name {
+    display: inline;
+  }
+  .new-order {
+    width: auto;
+    padding: 0 var(--space-4);
+  }
+  .new-order-text {
+    display: inline;
+  }
+  .new-order-icon,
+  .new-order-label {
+    display: none;
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
     border-top: none;
     border-right: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--bg);
+    box-shadow: none;
+    z-index: auto;
   }
-  .panel .app-title {
+  .sheet-head {
+    display: none;
+  }
+  .panel-body,
+  .panel[data-open] .panel-body {
+    display: flex;
+    flex: 1;
+    max-height: none;
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
+  .panel-nav {
+    flex: none;
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--border);
+  }
+  .panel-nav .button {
+    flex: 1;
+  }
+  .panel-nav .nav-back {
+    width: auto;
+    padding: 0 var(--space-4);
+  }
+  .nav-text {
+    display: inline;
+  }
+  .nav-arrow,
+  .nav-label {
+    display: none;
+  }
+  .panel-nav .sheet-upload {
+    display: none;
+  }
+
+}
+
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  /* Второй вид — маленьким окном в правом нижнем углу; нажатие меняет их местами */
+  .work > .is-secondary {
+    visibility: visible;
+    inset: auto var(--space-4) var(--space-4) auto;
+    width: clamp(200px, 28%, 320px);
+    height: clamp(160px, 30%, 280px);
+    z-index: 2;
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  }
+  .is-secondary .tabs,
+  .is-secondary .editor-toolbar,
+  .is-secondary .editor-hint,
+  .is-secondary .viewer-hint,
+  .is-secondary .viewer-zones {
+    display: none;
+  }
+  /* Подсказки крупного вида не прячутся под маленьким окном */
+  .is-main .viewer-hint {
+    left: var(--space-4);
+    transform: none;
+    max-width: calc(100% - clamp(200px, 28%, 320px) - 3 * var(--space-4));
+  }
+  .is-main .editor-hint {
+    padding-right: calc(clamp(200px, 28%, 320px) + 2 * var(--space-4));
+    text-align: left;
+  }
+  .is-secondary > .pip-cover {
     display: block;
-  }
-  .editor {
-    border-bottom: 1px solid var(--border);
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    padding: 0;
+    border: none;
+    border-radius: inherit;
+    background: transparent;
+    cursor: zoom-in;
   }
 }
 
 @media (min-width: 1200px) {
-  .app {
-    grid-template-columns: var(--panel-width) minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    grid-template-areas: 'panel editor stage';
+  .topbar .app-title {
+    display: block;
+    flex: none;
+    margin-right: var(--space-4);
   }
-  .editor {
-    border-bottom: none;
+  .view-switch {
+    display: none;
+  }
+  .work {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .work > .editor,
+  .work > .stage {
+    position: relative;
+    inset: auto;
+    visibility: visible;
+  }
+  .work > .editor {
     border-right: 1px solid var(--border);
   }
 }
@@ -580,6 +894,24 @@ h2 {
 }
 .dialog-body {
   padding: var(--space-4);
+}
+.dialog-small {
+  width: min(400px, calc(100vw - 2 * var(--space-4)));
+}
+.dialog-text {
+  margin: var(--space-2) 0 var(--space-4);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.dialog-actions .button {
+  width: auto;
+  padding: 0 var(--space-4);
 }
 .dialog-head {
   display: flex;
