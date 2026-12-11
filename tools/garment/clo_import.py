@@ -8,8 +8,8 @@
 Развёртка (vt) у CLO — это сама выкройка в одном масштабе для всех деталей, поэтому форму деталей и
 положение принта берём прямо из неё. Детали опознаются по номеру блока (--map). По умолчанию — по id:
 свитшот (sweatshirt_*) — перед 9, спинка 6, рукава 0/3, манжеты 12/18, рибана низа 15, горловина 21+24;
-футболка (образец OBJ_2, прямой мужской крой) — перед 21, спинка 18, рукава 12/15, горловина 0+9+3+6 (рибана
-из двух частей — перед 0/9 и спинка 3/6, каждая в два слоя).
+футболка — перед 3, спинка 0, рукава 15/12, горловина 6+9 (образец OBJ_1, силуэт выпрямлен
+tee_reshape.py по образцу OBJ_2).
 
 Масштаб: полуобхват груди образца (ширина переда по выкройке) приводится к chestHalf; остальные
 размеры строятся пропорционально — модель и выкройки целиком масштабируются тем же коэффициентом.
@@ -25,7 +25,7 @@ import bpy  # noqa: I001
 import bmesh
 import numpy as np
 
-TSHIRT_MAP = {"front": [21], "back": [18], "sleeve_left": [12], "sleeve_right": [15], "neck": [0, 9, 3, 6]}
+TSHIRT_MAP = {"front": [3], "back": [0], "sleeve_left": [15], "sleeve_right": [12], "neck": [6, 9]}
 DEFAULT_MAP = {"front": [9], "back": [6], "sleeve_left": [0], "sleeve_right": [3], "cuff_left": [12],
                "cuff_right": [18], "hem_rib": [15], "neck": [21, 24]}
 NAMES = {"front": "Перед", "back": "Спинка", "sleeve_left": "Рукав левый", "sleeve_right": "Рукав правый",
@@ -104,17 +104,8 @@ def resample(pts, step):
     return np.c_[np.interp(t, s, pts[:, 0]), np.interp(t, s, pts[:, 1])]
 
 
-def main():
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
-    obj, gid, chest_half, out_glb, out_json = Path(argv[0]), argv[1], float(argv[2]), Path(argv[3]), Path(argv[4])
-    product = "sweatshirt" if gid.startswith("sweatshirt") else "tshirt"
-    pmap = dict(DEFAULT_MAP if product == "sweatshirt" else TSHIRT_MAP)
-    if "--map" in argv:
-        pmap = {k: [int(x) for x in v.split("+")] for k, v in
-                (kv.split("=") for kv in argv[argv.index("--map") + 1].split(","))}
-    V, VT, F, FT, blk = read_obj(obj)
-
-    # масштаб выкройки: мм на единицу развёртки — по ширине груди переда; мм на единицу 3D — через отношение длин
+def scale(V, VT, F, FT, blk, pmap, product, chest_half=REF_CHEST_HALF):
+    """Масштаб образца: мм на единицу развёртки и м на единицу 3D (полуобхват груди приводится к chest_half)."""
     sel = lambda ids: np.isin(blk, ids)
     fr = sel(pmap["front"])
     u_front = VT[np.unique(FT[fr])]
@@ -136,6 +127,21 @@ def main():
     ok = e2 > 1e-9
     uv_per_3d = np.median(e2[ok] / np.maximum(e3[ok], 1e-12))
     m_per_unit = mm_per_uv * uv_per_3d / 1000
+    return mm_per_uv, m_per_unit
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    obj, gid, chest_half, out_glb, out_json = Path(argv[0]), argv[1], float(argv[2]), Path(argv[3]), Path(argv[4])
+    product = "sweatshirt" if gid.startswith("sweatshirt") else "tshirt"
+    pmap = dict(DEFAULT_MAP if product == "sweatshirt" else TSHIRT_MAP)
+    if "--map" in argv:
+        pmap = {k: [int(x) for x in v.split("+")] for k, v in
+                (kv.split("=") for kv in argv[argv.index("--map") + 1].split(","))}
+    V, VT, F, FT, blk = read_obj(obj)
+
+    sel = lambda ids: np.isin(blk, ids)
+    mm_per_uv, m_per_unit = scale(V, VT, F, FT, blk, pmap, product, chest_half)
 
     # положение: центр по x и глубине — по корпусу, верх плеч корпуса — y = 0 (как у остальных моделей)
     body = V[np.unique(F[sel(pmap["front"] + pmap["back"])])]

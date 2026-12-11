@@ -51,6 +51,16 @@ build_one() {
   echo "$name: $(grep -E 'зазор швов' "${LOGDIR:-/tmp}/build_$name.log")"
 }
 
+# мужская футболка: силуэт ниже подмышек выпрямляется по второму образцу CLO (tee_reshape.py) — один раз для всех
+# размеров, если задан CLO_TSHIRT_SHAPE_OBJ
+if [ -n "${CLO_TSHIRT_SHAPE_OBJ:-}" ] && [ -n "${CLO_TSHIRT_OBJ:-}" ] && [ "${TEE_SIM:-0}" != 1 ] \
+   && printf '%s\n' "${NAMES[@]}" | grep -q '^men_'; then
+  shaped="${LOGDIR:-/tmp}/tee_reshaped.obj"
+  "$BPY_PYTHON" tools/garment/tee_reshape.py "$CLO_TSHIRT_OBJ" "$CLO_TSHIRT_SHAPE_OBJ" "$shaped" \
+    > "${LOGDIR:-/tmp}/tee_reshape.log" 2>&1 || { echo "ОШИБКА tee_reshape, лог: ${LOGDIR:-/tmp}/tee_reshape.log"; exit 1; }
+  export CLO_TSHIRT_OBJ="$shaped"
+fi
+
 for name in "${NAMES[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 1; done
   build_one "$name" &
