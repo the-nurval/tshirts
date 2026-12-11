@@ -51,6 +51,16 @@ build_one() {
   echo "$name: $(grep -E 'зазор швов' "${LOGDIR:-/tmp}/build_$name.log")"
 }
 
+# мужская футболка: перед — из второго образца CLO (tee_combine.py), спинка, рукава и воротник — из первого;
+# собирается один раз для всех размеров, если задан CLO_TSHIRT_FRONT_OBJ
+if [ -n "${CLO_TSHIRT_FRONT_OBJ:-}" ] && [ -n "${CLO_TSHIRT_OBJ:-}" ] && [ "${TEE_SIM:-0}" != 1 ] \
+   && printf '%s\n' "${NAMES[@]}" | grep -q '^men_'; then
+  combined="${LOGDIR:-/tmp}/tee_combined.obj"
+  "$BPY_PYTHON" tools/garment/tee_combine.py "$CLO_TSHIRT_OBJ" "$CLO_TSHIRT_FRONT_OBJ" "$combined" \
+    > "${LOGDIR:-/tmp}/tee_combine.log" 2>&1 || { echo "ОШИБКА tee_combine, лог: ${LOGDIR:-/tmp}/tee_combine.log"; exit 1; }
+  export CLO_TSHIRT_OBJ="$combined"
+fi
+
 for name in "${NAMES[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 1; done
   build_one "$name" &
