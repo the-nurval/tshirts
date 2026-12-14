@@ -135,6 +135,51 @@
     "sleeveBicepHalf": 265.7
   },
   {
+    "id": "hoodie_women_xs",
+    "product": "hoodie",
+    "kind": "women",
+    "size": "XS",
+    "fit": "oversize",
+    "chestHalf": 520.0,
+    "sleeveBicepHalf": 217.1
+  },
+  {
+    "id": "hoodie_women_s",
+    "product": "hoodie",
+    "kind": "women",
+    "size": "S",
+    "fit": "oversize",
+    "chestHalf": 540.0,
+    "sleeveBicepHalf": 225.4
+  },
+  {
+    "id": "hoodie_women_m",
+    "product": "hoodie",
+    "kind": "women",
+    "size": "M",
+    "fit": "oversize",
+    "chestHalf": 560.0,
+    "sleeveBicepHalf": 233.8
+  },
+  {
+    "id": "hoodie_women_l",
+    "product": "hoodie",
+    "kind": "women",
+    "size": "L",
+    "fit": "oversize",
+    "chestHalf": 580.0,
+    "sleeveBicepHalf": 242.2
+  },
+  {
+    "id": "hoodie_women_xl",
+    "product": "hoodie",
+    "kind": "women",
+    "size": "XL",
+    "fit": "oversize",
+    "chestHalf": 600.0,
+    "sleeveBicepHalf": 250.5
+  },
+  {
     "id": "hoodie_zip_men_xs",
     "product": "hoodie_zip",
     "kind": "men",

@@ -40,6 +40,11 @@ HOODIE_MAP = {"front": [21], "back": [24], "sleeve_left": [33], "sleeve_right": 
 HOODIE_ZIP_MAP = {"front": [33, 39], "back": [36], "sleeve_left": [15], "sleeve_right": [0], "cuff_left": [18],
                   "cuff_right": [3], "hem_rib": [6], "hood_left": [9], "hood_right": [21], "hood_lining": [45, 48],
                   "pocket": [30, 42], "cord": [24, 27], "zip": [51, 54]}
+# женская свободная с рукавом реглан («Womans Loose Fit Reglan Sleeve Hoodie», id hoodie_women_*): рибана низа
+# из двух частей (перед и спинка); к средней части капюшона — тесьма по горловине спинки (26) и вставка сверху (31)
+HOODIE_WOMEN_MAP = {"front": [14], "back": [19], "sleeve_left": [12], "sleeve_right": [24], "cuff_left": [6],
+                    "cuff_right": [9], "hem_rib": [16, 21], "hood_left": [0], "hood_right": [3],
+                    "hood_center": [29, 31, 26], "hood_band": [34, 37], "cord": [40, 43, 46, 49]}
 NAMES = {"front": "Перед", "back": "Спинка", "sleeve_left": "Рукав левый", "sleeve_right": "Рукав правый",
          "neck": "Горловина", "hem_rib": "Рибана низа", "cuff_left": "Манжета левая", "cuff_right": "Манжета правая",
          "hood_left": "Капюшон левый", "hood_right": "Капюшон правый", "hood_center": "Средник капюшона",
@@ -197,8 +202,10 @@ def main():
     obj, gid, chest_half, out_glb, out_json = Path(argv[0]), argv[1], float(argv[2]), Path(argv[3]), Path(argv[4])
     product = next((p for p in ("hoodie_zip", "hoodie", "sweatshirt") if gid.startswith(p + "_")), "tshirt")
     kind = "women" if gid.removeprefix(product + "_").startswith("women") else "men"
-    fit = "fitted" if kind == "women" else "oversize"
-    pmap = dict({"sweatshirt": DEFAULT_MAP, "hoodie": HOODIE_MAP, "hoodie_zip": HOODIE_ZIP_MAP}.get(product)
+    # женская толстовка — свободного кроя
+    fit = "fitted" if kind == "women" and product != "hoodie" else "oversize"
+    hoodie = HOODIE_WOMEN_MAP if kind == "women" else HOODIE_MAP
+    pmap = dict({"sweatshirt": DEFAULT_MAP, "hoodie": hoodie, "hoodie_zip": HOODIE_ZIP_MAP}.get(product)
                 or (WTSHIRT_MAP if kind == "women" else TSHIRT_MAP))
     if "--map" in argv:
         pmap = {k: [int(x) for x in v.split("+")] for k, v in

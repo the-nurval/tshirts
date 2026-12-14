@@ -24,12 +24,13 @@ build_one() {
   local name="$1" preview=() body="$BODY_MEN" glb="public/models/tshirt_$name.glb" girth=0
   # мужские свитшот и футболка и женская футболка — готовые модели из CLO (tools/garment/clo_import.py), пути
   # к OBJ/glTF — CLO_SWEATSHIRT_OBJ, CLO_TSHIRT_OBJ и CLO_WTSHIRT_OBJ (в репозиторий не кладём); толстовки — только
-  # из CLO: CLO_HOODIE_OBJ (M020) и CLO_HOODIE_ZIP_OBJ (M023);
+  # из CLO: CLO_HOODIE_OBJ (M020), CLO_HOODIE_ZIP_OBJ (M023) и CLO_WHOODIE_OBJ (женская, реглан);
   # SWEAT_SIM=1 / TEE_SIM=1 / WTEE_SIM=1 — собрать по-старому, симуляцией по меркам
   local clo_obj="" clo_glb=""
   case "$name" in
     hoodie_zip_men_*) clo_obj="${CLO_HOODIE_ZIP_OBJ:--}" clo_glb="public/models/$name.glb";;
     hoodie_men_*) clo_obj="${CLO_HOODIE_OBJ:--}" clo_glb="public/models/$name.glb";;
+    hoodie_women_*) clo_obj="${CLO_WHOODIE_OBJ:--}" clo_glb="public/models/$name.glb";;
     sweatshirt_men_*) [ "${SWEAT_SIM:-0}" != 1 ] && clo_obj="${CLO_SWEATSHIRT_OBJ:--}" clo_glb="public/models/$name.glb";;
     men_*) [ "${TEE_SIM:-0}" != 1 ] && clo_obj="${CLO_TSHIRT_OBJ:--}" clo_glb="public/models/tshirt_$name.glb";;
     women_*) [ "${WTEE_SIM:-0}" != 1 ] && clo_obj="${CLO_WTSHIRT_OBJ:--}" clo_glb="public/models/tshirt_$name.glb";;

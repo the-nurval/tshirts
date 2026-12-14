@@ -1,0 +1,8 @@
+{
+  "kind": "women",
+  "product": "hoodie",
+  "size": "L",
+  "fit": "oversize",
+  "comment": "Модель — из купленного образца CLO «Womans Loose Fit Reglan Sleeve Hoodie» (tools/garment/clo_import.py). Крой свободный: M — как у образца (полуобхват ~560 мм), шаг между размерами 20 мм.",
+  "chestHalf": 580
+}
