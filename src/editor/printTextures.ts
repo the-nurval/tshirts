@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { PRINT_PIECE_IDS, pieceById, type Design, type PrintItem, type PrintPieceId } from './design'
+import { PRINT_PIECE_IDS, hasPiece, pieceById, type Design, type PrintItem, type PrintPieceId } from './design'
 import { getImage } from './images'
 import { cachedEffect, renderWithEffect } from './effects'
 import { zoneOverflowMm, zoneRect, zonesForPiece } from './zones'
@@ -34,6 +34,7 @@ fitTexturesToGarment()
  */
 export function fitTexturesToGarment() {
   for (const [id, pt] of pieces) {
+    if (!hasPiece(id)) continue
     const piece = pieceById(id)
     const pxPerMm = Math.min(PREVIEW_PX_PER_MM, MAX_TEXTURE_SIDE / Math.max(piece.widthMm, piece.heightMm))
     const w = Math.round(piece.widthMm * pxPerMm)

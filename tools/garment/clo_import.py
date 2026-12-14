@@ -10,7 +10,9 @@
 свитшот (sweatshirt_*) — перед 9, спинка 6, рукава 0/3, манжеты 12/18, рибана низа 15, горловина 21+24;
 футболка (купленная «TShirt Short Sleeve - Basics», gltf thick) — перед 6, спинка 0, рукава 12/9,
 горловина 3 (рибана) + 15 (тесьма по спинке изнутри); женская (купленная «Women T-Shirt», gltf thick,
-id women_*) — перед 0, спинка 3, рукава 6/9, горловина 12.
+id women_*) — перед 0, спинка 3, рукава 6/9, горловина 12; толстовка (купленная «M020 Mens regular hoodie»,
+id hoodie_*) и толстовка на молнии («M023 Regular hoodie with CF zip», id hoodie_zip_*) — см. HOODIE_MAP и
+HOODIE_ZIP_MAP. У толстовки на молнии перед из двух половин: в выкройке они стоят рядом, полочками к молнии.
 
 Масштаб: полуобхват груди образца (ширина переда по выкройке) приводится к chestHalf; остальные
 размеры строятся пропорционально — модель и выкройки целиком масштабируются тем же коэффициентом.
@@ -30,9 +32,22 @@ TSHIRT_MAP = {"front": [6], "back": [0], "sleeve_left": [12], "sleeve_right": [9
 WTSHIRT_MAP = {"front": [0], "back": [3], "sleeve_left": [6], "sleeve_right": [9], "neck": [12]}
 DEFAULT_MAP = {"front": [9], "back": [6], "sleeve_left": [0], "sleeve_right": [3], "cuff_left": [12],
                "cuff_right": [18], "hem_rib": [15], "neck": [21, 24]}
+# толстовка: боковые части капюшона — для печати; капюшон, карман, шнурки, молния — только для вида
+HOODIE_MAP = {"front": [21], "back": [24], "sleeve_left": [33], "sleeve_right": [0], "cuff_left": [36],
+              "cuff_right": [3], "hem_rib": [6], "hood_left": [12], "hood_right": [39], "hood_center": [18],
+              "hood_band": [15], "side_left": [42], "side_right": [27], "pocket": [9], "cord": [45, 48]}
+# у капюшона на молнии подкладка (45, 48) — та же форма изнутри
+HOODIE_ZIP_MAP = {"front": [33, 39], "back": [36], "sleeve_left": [15], "sleeve_right": [0], "cuff_left": [18],
+                  "cuff_right": [3], "hem_rib": [6], "hood_left": [9], "hood_right": [21], "hood_lining": [45, 48],
+                  "pocket": [30, 42], "cord": [24, 27], "zip": [51, 54]}
 NAMES = {"front": "Перед", "back": "Спинка", "sleeve_left": "Рукав левый", "sleeve_right": "Рукав правый",
-         "neck": "Горловина", "hem_rib": "Рибана низа", "cuff_left": "Манжета левая", "cuff_right": "Манжета правая"}
-PRINTABLE = {"front", "back", "sleeve_left", "sleeve_right"}
+         "neck": "Горловина", "hem_rib": "Рибана низа", "cuff_left": "Манжета левая", "cuff_right": "Манжета правая",
+         "hood_left": "Капюшон левый", "hood_right": "Капюшон правый", "hood_center": "Средник капюшона",
+         "hood_band": "Обтачка капюшона", "hood_lining": "Подкладка капюшона", "side_left": "Бочок левый",
+         "side_right": "Бочок правый", "pocket": "Карман", "cord": "Шнурок", "zip": "Молния"}
+PRINTABLE = {"front", "back", "sleeve_left", "sleeve_right", "hood_left", "hood_right"}
+# детали без опорных точек и контура для редактора — только для 3D
+RENDER_ONLY = {"hood_center", "hood_band", "hood_lining", "side_left", "side_right", "pocket", "cord", "zip"}
 REF_CHEST_HALF = 600.0  # образец — размер M
 
 
@@ -147,13 +162,44 @@ def resample(pts, step):
     return np.c_[np.interp(t, s, pts[:, 0]), np.interp(t, s, pts[:, 1])]
 
 
+def join_halves(loops, w_left_uv, mm_per_uv):
+    """Контур переда из двух половин, стоящих рядом: у левой (в выкройке) половины убираем край у молнии
+    (справа), у правой — слева, и соединяем. Обе петли — в одном направлении обхода."""
+    xm = w_left_uv * mm_per_uv
+
+    def oriented(p):  # по часовой на экране (y вниз) — площадь по формуле шнурования > 0
+        a = np.sum(p[:, 0] * np.roll(p[:, 1], -1) - np.roll(p[:, 0], -1) * p[:, 1])
+        return p if a > 0 else p[::-1]
+
+    def chain(p, on_zip):  # самая длинная (по кругу) цепочка точек не на краю у молнии
+        keep = ~on_zip(p)
+        n, best, start = len(p), (0, 0), None
+        k = int(np.argmin(keep)) if not keep.all() else 0  # начинаем с точки у молнии
+        run = 0
+        for j in range(1, n + 1):
+            i = (k + j) % n
+            if keep[i]:
+                run += 1
+                if run > best[0]:
+                    best = (run, i)
+            else:
+                run = 0
+        ln, end = best
+        return p[[(end - ln + 1 + t) % n for t in range(ln)]]
+
+    a = chain(oriented(loops[0]), lambda p: p[:, 0] > xm - 1.5)
+    b = chain(oriented(loops[1]), lambda p: p[:, 0] < xm + 1.5)
+    return np.vstack([a, b])
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     obj, gid, chest_half, out_glb, out_json = Path(argv[0]), argv[1], float(argv[2]), Path(argv[3]), Path(argv[4])
-    product = "sweatshirt" if gid.startswith("sweatshirt") else "tshirt"
-    kind = "women" if gid.startswith(("women", "sweatshirt_women")) else "men"
+    product = next((p for p in ("hoodie_zip", "hoodie", "sweatshirt") if gid.startswith(p + "_")), "tshirt")
+    kind = "women" if gid.removeprefix(product + "_").startswith("women") else "men"
     fit = "fitted" if kind == "women" else "oversize"
-    pmap = dict(DEFAULT_MAP if product == "sweatshirt" else WTSHIRT_MAP if kind == "women" else TSHIRT_MAP)
+    pmap = dict({"sweatshirt": DEFAULT_MAP, "hoodie": HOODIE_MAP, "hoodie_zip": HOODIE_ZIP_MAP}.get(product)
+                or (WTSHIRT_MAP if kind == "women" else TSHIRT_MAP))
     if "--map" in argv:
         pmap = {k: [int(x) for x in v.split("+")] for k, v in
                 (kv.split("=") for kv in argv[argv.index("--map") + 1].split(","))}
@@ -165,10 +211,21 @@ def main():
     u_front = VT[np.unique(FT[fr])]
     k = chest_half / REF_CHEST_HALF
     # ширина груди — ширина переда на 35% высоты от верха (у спущенного плеча верх детали шире груди)
-    if product == "sweatshirt":
-        v_lvl = u_front[:, 1].max() - 0.35 * np.ptp(u_front[:, 1])
-        band = u_front[np.abs(u_front[:, 1] - v_lvl) < 0.004]
-        chest_uv = np.ptp(band[:, 0])
+    def chest_of(ids, level=0.35):  # ширина детали на доле высоты от верха (по каждой части отдельно, сумма)
+        w = 0.0
+        for b in ids:
+            u = VT[np.unique(FT[blk == b])]
+            band = u[np.abs(u[:, 1] - (u[:, 1].max() - level * np.ptp(u[:, 1]))) < 0.004]
+            w += np.ptp(band[:, 0])
+        return w
+
+    if product.startswith("hoodie"):
+        # у толстовок рукав втачной, пройма глубокая (до ~45% высоты): ширина корпуса — ниже проймы, на 55%;
+        # перед и спинка разной ширины, у обычной ещё бочка — полуобхват по всем деталям корпуса
+        sides = [np.ptp(VT[np.unique(FT[blk == b])][:, 0]) for b in pmap.get("side_left", []) + pmap.get("side_right", [])]
+        chest_uv = (chest_of(pmap["front"], 0.55) + chest_of(pmap["back"], 0.55) + sum(sides)) / 2
+    elif product == "sweatshirt":
+        chest_uv = chest_of(pmap["front"])
     else:
         # у футболки плечо не спущено: грудь — наибольшая ширина переда от подмышки до подмышки (30–50% высоты)
         top_v, h_v = u_front[:, 1].max(), np.ptp(u_front[:, 1])
@@ -237,11 +294,16 @@ def main():
         if len(blocks) == 1:
             loop = boundary_loop(faces.tolist())
             outline = resample(XY[loop], 4.0)
+        elif pid == "front":
+            outline = join_halves([resample(XY[boundary_loop(faces[bsel == b].tolist())], 4.0) for b in blocks],
+                                  parts[0][2][0] - parts[0][1][0], mm_per_uv)
         else:
             outline = np.array([[0, 0], [W, 0], [W, H], [0, H]])
         # опорные точки: горловина (низ выреза по центру) у переда и спинки, верх оката у рукава
         lm = {}
-        if pid in ("front", "back"):
+        if pid.startswith("hood_") and pid in PRINTABLE:
+            lm["pieceTop"] = [round(W / 2, 1), 0.0]  # отступы на капюшоне — от верха детали и от её середины
+        elif pid in ("front", "back"):
             c = W / 2
             near = outline[np.abs(outline[:, 0] - c) < 6]
             lm["neckCenter"] = [round(c, 1), round(float(near[:, 1].min()), 1)]
@@ -252,6 +314,8 @@ def main():
             bot = outline[np.abs(outline[:, 0] - c) < 6]
             lm["capTop"] = [round(c, 1), round(float(outline[:, 1].min()), 1)]
             lm["cuffCenter"] = [round(c, 1), round(float(bot[:, 1].max()), 1)]
+        if pid in RENDER_ONLY:
+            outline, lm = np.array([[0, 0], [W, 0], [W, H], [0, H]]), {}
         pieces.append({"id": pid, "name": NAMES[pid], "material": pid, "printable": pid in PRINTABLE,
                        "widthMm": round(W, 1), "heightMm": round(H, 1),
                        "outline": [[round(float(x), 1), round(float(y), 1)] for x, y in outline],

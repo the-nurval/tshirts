@@ -203,5 +203,147 @@
       "topFromRefMm": 50,
       "default": true
     }
+  ],
+  "hoodie_men": [
+    {
+      "id": "chest",
+      "piece": "front",
+      "nameKey": "zoneChest",
+      "widthMm": 280,
+      "heightMm": 260,
+      "offsetXMm": 0,
+      "topFromRefMm": 70,
+      "default": true
+    },
+    {
+      "id": "left_chest",
+      "piece": "front",
+      "nameKey": "zoneLeftChest",
+      "widthMm": 100,
+      "heightMm": 100,
+      "offsetXMm": 110,
+      "topFromRefMm": 60
+    },
+    {
+      "id": "back",
+      "piece": "back",
+      "nameKey": "zoneBack",
+      "widthMm": 300,
+      "heightMm": 380,
+      "offsetXMm": 0,
+      "topFromRefMm": 100,
+      "default": true
+    },
+    {
+      "id": "sleeve_left",
+      "piece": "sleeve_left",
+      "nameKey": "zoneSleeve",
+      "widthMm": 90,
+      "heightMm": 340,
+      "offsetXMm": 0,
+      "topFromRefMm": 60,
+      "default": true
+    },
+    {
+      "id": "sleeve_right",
+      "piece": "sleeve_right",
+      "nameKey": "zoneSleeve",
+      "widthMm": 90,
+      "heightMm": 340,
+      "offsetXMm": 0,
+      "topFromRefMm": 60,
+      "default": true
+    },
+    {
+      "id": "hood_left",
+      "piece": "hood_left",
+      "nameKey": "zoneHood",
+      "widthMm": 150,
+      "heightMm": 150,
+      "offsetXMm": 0,
+      "topFromRefMm": 70,
+      "default": true
+    },
+    {
+      "id": "hood_right",
+      "piece": "hood_right",
+      "nameKey": "zoneHood",
+      "widthMm": 150,
+      "heightMm": 150,
+      "offsetXMm": 0,
+      "topFromRefMm": 70,
+      "default": true
+    }
+  ],
+  "hoodie_zip_men": [
+    {
+      "id": "left_chest",
+      "piece": "front",
+      "nameKey": "zoneLeftChest",
+      "widthMm": 100,
+      "heightMm": 100,
+      "offsetXMm": 110,
+      "topFromRefMm": 60,
+      "default": true
+    },
+    {
+      "id": "right_chest",
+      "piece": "front",
+      "nameKey": "zoneRightChest",
+      "widthMm": 100,
+      "heightMm": 100,
+      "offsetXMm": -110,
+      "topFromRefMm": 60
+    },
+    {
+      "id": "back",
+      "piece": "back",
+      "nameKey": "zoneBack",
+      "widthMm": 300,
+      "heightMm": 380,
+      "offsetXMm": 0,
+      "topFromRefMm": 100,
+      "default": true
+    },
+    {
+      "id": "sleeve_left",
+      "piece": "sleeve_left",
+      "nameKey": "zoneSleeve",
+      "widthMm": 90,
+      "heightMm": 340,
+      "offsetXMm": 0,
+      "topFromRefMm": 60,
+      "default": true
+    },
+    {
+      "id": "sleeve_right",
+      "piece": "sleeve_right",
+      "nameKey": "zoneSleeve",
+      "widthMm": 90,
+      "heightMm": 340,
+      "offsetXMm": 0,
+      "topFromRefMm": 60,
+      "default": true
+    },
+    {
+      "id": "hood_left",
+      "piece": "hood_left",
+      "nameKey": "zoneHood",
+      "widthMm": 180,
+      "heightMm": 180,
+      "offsetXMm": 0,
+      "topFromRefMm": 80,
+      "default": true
+    },
+    {
+      "id": "hood_right",
+      "piece": "hood_right",
+      "nameKey": "zoneHood",
+      "widthMm": 180,
+      "heightMm": 180,
+      "offsetXMm": 0,
+      "topFromRefMm": 80,
+      "default": true
+    }
   ]
 }

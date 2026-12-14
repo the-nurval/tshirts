@@ -23,6 +23,7 @@ import {
 import { moveDesignToGarment, scaleDesign } from './editor/garmentSwitch'
 import {
   emptyDesign,
+  hasPiece,
   newId,
   pieceById,
   pieceReference,
@@ -114,6 +115,11 @@ export function App() {
       prevDesign.current = null
       // Смена футболки шагом отмены не считается: переносим на новую футболку и всю историю.
       historyDispatch({ type: 'map', fn: (d) => moveDesignToGarment(d, from, to) })
+      // у нового изделия нет открытой детали (капюшон) — открываем перед
+      if (!hasPiece(piece, to)) {
+        setPiece('front')
+        setSelectedId(null)
+      }
       setGarmentId(id)
       const origin = scaleFrom ?? garmentId
       setScaleFrom(hasPrints && origin !== id ? origin : null)
@@ -253,7 +259,7 @@ export function App() {
     (src: PrintItem, from: PrintPieceId) => {
       let cx = src.cx + COPY_OFFSET_MM
       let cy = src.cy + COPY_OFFSET_MM
-      if (from !== piece) {
+      if (from !== piece && hasPiece(from)) {
         // На другую деталь — с теми же отступами от горловины (верха рукава) и от центра.
         const a = pieceReference(pieceById(from))
         const b = pieceReference(pieceById(piece))

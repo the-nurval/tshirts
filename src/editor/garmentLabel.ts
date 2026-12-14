@@ -8,7 +8,13 @@ export function kindName(t: Dict, kind: GarmentKind, product: GarmentProduct = '
 }
 
 export function productName(t: Dict, product: GarmentProduct = 'tshirt') {
-  return product === 'sweatshirt' ? t.productSweatshirt : t.productTshirt
+  const names: Record<GarmentProduct, string> = {
+    tshirt: t.productTshirt,
+    sweatshirt: t.productSweatshirt,
+    hoodie: t.productHoodie,
+    hoodie_zip: t.productHoodieZip,
+  }
+  return names[product]
 }
 
 /** «Свитшот мужской M · оверсайз» — для файлов, листа и подписей. */

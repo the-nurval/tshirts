@@ -9,6 +9,8 @@ export function usePieceName() {
     back: t.pieceBack,
     sleeve_left: t.pieceSleeveLeft,
     sleeve_right: t.pieceSleeveRight,
+    hood_left: t.pieceHoodLeft,
+    hood_right: t.pieceHoodRight,
   }
   return (id: PrintPieceId) => names[id]
 }

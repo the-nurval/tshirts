@@ -11,6 +11,8 @@ const FILE_SLUG: Record<PrintPieceId, string> = {
   back: 'back',
   sleeve_left: 'sleeve-left',
   sleeve_right: 'sleeve-right',
+  hood_left: 'hood-left',
+  hood_right: 'hood-right',
 }
 
 /** Габарит всех принтов детали в мм (с учётом поворота). */

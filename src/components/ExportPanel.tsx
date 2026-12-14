@@ -94,7 +94,7 @@ export function ExportPanel({ design, fabricColor, garmentId }: { design: Design
       const piece = pieceById(f.piece)
       const ref = pieceReference(piece)
       const b = printBounds(design[f.piece])!
-      const fromRef = ref.kind === 'neck' ? t.sheetFromNeck : t.sheetFromSleeveTop
+      const fromRef = { neck: t.sheetFromNeck, sleeveTop: t.sheetFromSleeveTop, pieceTop: t.sheetFromPieceTop }[ref.kind]
       lines.push(
         '',
         `${pieceName(f.piece).toUpperCase()} — ${f.name}`,
@@ -173,7 +173,7 @@ export function ExportPanel({ design, fabricColor, garmentId }: { design: Design
         const ctr = Math.round(f.fromCentreMm)
         const parts = [
           `${Math.round(f.item.widthMm)} × ${Math.round(f.item.heightMm)} ${t.mm}`,
-          fmt(f.kind === 'neck' ? t.sheetFromNeck : t.sheetFromSleeveTop, { mm: top }),
+          fmt({ neck: t.sheetFromNeck, sleeveTop: t.sheetFromSleeveTop, pieceTop: t.sheetFromPieceTop }[f.kind], { mm: top }),
           ctr === 0 ? t.sheetCentred : fmt(t.sheetFromCentre, { mm: Math.abs(ctr), side: ctr < 0 ? t.toLeft : t.toRight }),
         ]
         if (Math.round(f.item.angle) !== 0) parts.push(`${Math.round(f.item.angle)}°`)

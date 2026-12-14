@@ -1,5 +1,5 @@
 import type { GarmentConfig } from '../config/garment'
-import { PRINT_PIECE_IDS, pieceReference, rotatedHalfSize, type Design, type PrintPieceId } from './design'
+import { PRINT_PIECE_IDS, hasPiece, pieceReference, rotatedHalfSize, type Design, type PrintPieceId } from './design'
 
 function ref(g: GarmentConfig, id: PrintPieceId) {
   return pieceReference(g.pieces.find((p) => p.id === id)!)
@@ -12,6 +12,12 @@ function ref(g: GarmentConfig, id: PrintPieceId) {
 export function moveDesignToGarment(design: Design, from: GarmentConfig, to: GarmentConfig): Design {
   const out = { ...design }
   for (const id of PRINT_PIECE_IDS) {
+    // детали нет на новом изделии (капюшон) — принты с неё не переносятся
+    if (!hasPiece(id, to)) {
+      out[id] = []
+      continue
+    }
+    if (!hasPiece(id, from)) continue
     const a = ref(from, id)
     const b = ref(to, id)
     const dx = b.centreX - a.centreX
@@ -29,6 +35,7 @@ export function moveDesignToGarment(design: Design, from: GarmentConfig, to: Gar
 export function scaleDesign(design: Design, g: GarmentConfig, kTorso: number, kSleeve: number): Design {
   const out = { ...design }
   for (const id of PRINT_PIECE_IDS) {
+    if (!hasPiece(id, g)) continue
     const r = ref(g, id)
     const k = id.startsWith('sleeve') ? kSleeve : kTorso
     out[id] = design[id].map((it) => {

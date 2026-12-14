@@ -56,8 +56,9 @@ const QR_COL = QR_SIDE
  */
 export function sheetViews(design: Design): { id: SheetViewId; view: MockupView }[] {
   const has = (p: PrintPieceId) => design[p].length > 0
-  const left = has('sleeve_left')
-  const right = has('sleeve_right')
+  // сбоку видно и рукав, и капюшон с той же стороны
+  const left = has('sleeve_left') || has('hood_left')
+  const right = has('sleeve_right') || has('hood_right')
   // 3/4 спереди — к левому рукаву, если на нём принт или на обоих пусто; 3/4 сзади — к правому, если принт только на нём или на обоих.
   const qFront = left || !right ? 'sleeve_left' : 'sleeve_right'
   const qBack = right ? 'sleeve_right' : 'sleeve_left'

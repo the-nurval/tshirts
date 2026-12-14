@@ -110,7 +110,7 @@ function PrintInfo({ piece, item, onDelete, onZone, onPatch, children }: {
         <NumField id="print-h" label={t.printHeight} unit={t.mm} value={item.heightMm} onCommit={(v) => setHeight(v)} onStep={(v) => setHeight(v, key('size'))} />
         <NumField
           id="print-top"
-          label={off.kind === 'neck' ? t.fromNeck : t.fromSleeveTop}
+          label={{ neck: t.fromNeck, sleeveTop: t.fromSleeveTop, pieceTop: t.fromPieceTop }[off.kind]}
           unit={t.mm}
           value={off.fromTopMm}
           onCommit={(v) => setTop(v)}

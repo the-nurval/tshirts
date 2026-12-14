@@ -1,4 +1,4 @@
-import { activeGarment, type GarmentPiece, type PieceId } from '../config/garment'
+import { activeGarment, type GarmentConfig, type GarmentPiece, type PieceId } from '../config/garment'
 import type { PrintEffect } from './effects'
 
 /** Принт на детали. Все размеры — в мм в системе координат детали (от левого верхнего угла габарита, y вниз). */
@@ -19,10 +19,11 @@ export interface PrintItem {
   effect: PrintEffect | null
 }
 
-export type PrintPieceId = Exclude<PieceId, 'neck' | 'hem_rib' | 'cuff_left' | 'cuff_right'>
+export type PrintPieceId = Extract<PieceId, 'front' | 'back' | 'sleeve_left' | 'sleeve_right' | 'hood_left' | 'hood_right'>
 export type Design = Record<PrintPieceId, PrintItem[]>
 
-export const PRINT_PIECE_IDS: PrintPieceId[] = ['front', 'back', 'sleeve_left', 'sleeve_right']
+/** Все детали, на которых бывает печать. У изделия может быть не каждая (капюшон — только у толстовок). */
+export const PRINT_PIECE_IDS: PrintPieceId[] = ['front', 'back', 'sleeve_left', 'sleeve_right', 'hood_left', 'hood_right']
 
 /** Детали для печати текущей футболки. */
 export function printablePieces() {
@@ -33,7 +34,12 @@ export function pieceById(id: PrintPieceId) {
   return printablePieces().find((p) => p.id === id)!
 }
 
-export const emptyDesign: Design = { front: [], back: [], sleeve_left: [], sleeve_right: [] }
+/** Есть ли деталь у изделия (по умолчанию — у текущего). */
+export function hasPiece(id: PrintPieceId, g: GarmentConfig = activeGarment()) {
+  return g.pieces.some((p) => p.id === id && p.printable)
+}
+
+export const emptyDesign: Design = { front: [], back: [], sleeve_left: [], sleeve_right: [], hood_left: [], hood_right: [] }
 
 export type DesignAction =
   | { type: 'add'; piece: PrintPieceId; item: PrintItem }
@@ -54,10 +60,12 @@ export function designReducer(state: Design, action: DesignAction): Design {
   }
 }
 
-/** Опорные точки детали: центральная линия (x) и верхняя опорная точка (y) — горловина или верх рукава. */
-export function pieceReference(piece: GarmentPiece): { centreX: number; topY: number; kind: 'neck' | 'sleeveTop' } {
+/** Опорные точки детали: центральная линия (x) и верхняя опорная точка (y) — горловина, верх рукава или верх детали (капюшон). */
+export function pieceReference(piece: GarmentPiece): { centreX: number; topY: number; kind: 'neck' | 'sleeveTop' | 'pieceTop' } {
   const neck = piece.landmarks.neckCenter
   if (neck) return { centreX: neck[0], topY: neck[1], kind: 'neck' }
+  const top = piece.landmarks.pieceTop
+  if (top) return { centreX: top[0], topY: top[1], kind: 'pieceTop' }
   const cap = piece.landmarks.capTop
   return { centreX: cap[0], topY: cap[1], kind: 'sleeveTop' }
 }

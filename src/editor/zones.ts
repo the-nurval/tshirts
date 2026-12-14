@@ -16,7 +16,7 @@ export interface PrintZone {
 
 const ZONES = zonesJson as unknown as Record<string, PrintZone[]>
 
-/** Зоны текущего изделия: футболки — по ключу men / women, свитшоты — sweatshirt_men / sweatshirt_women. */
+/** Зоны текущего изделия: футболки — по ключу men / women, остальные — <изделие>_<крой>: sweatshirt_men, hoodie_zip_men. */
 export function zones() {
   const g = activeGarment()
   const product = g.product ?? 'tshirt'

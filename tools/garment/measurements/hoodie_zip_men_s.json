@@ -1,0 +1,8 @@
+{
+  "kind": "men",
+  "product": "hoodie_zip",
+  "size": "S",
+  "fit": "oversize",
+  "comment": "Модель — из купленного образца CLO (tools/garment/clo_import.py), размеры пропорционально по chestHalf — ширине изделия по груди (полуобхват), как у мужского свитшота.",
+  "chestHalf": 580
+}

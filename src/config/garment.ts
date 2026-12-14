@@ -1,9 +1,13 @@
 import menM from './garments/men_m.json'
 import indexJson from './garments/index.json'
 
-export type PieceId = 'front' | 'back' | 'sleeve_left' | 'sleeve_right' | 'neck' | 'hem_rib' | 'cuff_left' | 'cuff_right'
+export type PieceId =
+  | 'front' | 'back' | 'sleeve_left' | 'sleeve_right' | 'hood_left' | 'hood_right'
+  | 'neck' | 'hem_rib' | 'cuff_left' | 'cuff_right'
+  // толстовки — только для 3D
+  | 'hood_center' | 'hood_band' | 'hood_lining' | 'side_left' | 'side_right' | 'pocket' | 'cord' | 'zip'
 export type GarmentKind = 'men' | 'women'
-export type GarmentProduct = 'tshirt' | 'sweatshirt'
+export type GarmentProduct = 'tshirt' | 'sweatshirt' | 'hoodie' | 'hoodie_zip'
 export type GarmentSize = 'XS' | 'S' | 'M' | 'L' | 'XL'
 
 export interface GarmentPiece {
@@ -43,7 +47,7 @@ export interface GarmentIndexEntry {
 export const garmentIndex = indexJson as GarmentIndexEntry[]
 export const DEFAULT_GARMENT_ID = 'men_m'
 
-/** id изделия: футболки — men_m (как раньше), свитшоты — sweatshirt_men_m */
+/** id изделия: футболки — men_m (как раньше), свитшоты — sweatshirt_men_m, толстовки — hoodie_men_m, hoodie_zip_men_m */
 export function garmentId(product: GarmentProduct, kind: GarmentKind, size: GarmentSize) {
   const base = `${kind}_${size.toLowerCase()}`
   return product === 'tshirt' ? base : `${product}_${base}`
@@ -68,7 +72,7 @@ export function availableKinds(product: GarmentProduct): GarmentKind[] {
 
 /** Изделия, для которых есть собранные модели */
 export function availableProducts(): GarmentProduct[] {
-  return (['tshirt', 'sweatshirt'] as const).filter((p) => garmentIndex.some((g) => g.product === p))
+  return (['tshirt', 'sweatshirt', 'hoodie', 'hoodie_zip'] as const).filter((p) => garmentIndex.some((g) => g.product === p))
 }
 
 export function garmentEntry(id: string) {
