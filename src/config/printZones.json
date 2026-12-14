@@ -416,5 +416,27 @@
       "topFromRefMm": 70,
       "default": true
     }
+  ],
+  "bag": [
+    {
+      "id": "front",
+      "piece": "front",
+      "nameKey": "pieceFront",
+      "widthMm": 240,
+      "heightMm": 260,
+      "offsetXMm": 0,
+      "topFromRefMm": 50,
+      "default": true
+    },
+    {
+      "id": "back",
+      "piece": "back",
+      "nameKey": "pieceBack",
+      "widthMm": 240,
+      "heightMm": 260,
+      "offsetXMm": 0,
+      "topFromRefMm": 50,
+      "default": true
+    }
   ]
 }

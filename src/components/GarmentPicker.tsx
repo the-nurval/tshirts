@@ -1,5 +1,5 @@
 import { fmt, useT } from '../i18n'
-import { availableKinds, availableProducts, garmentEntry, garmentIndex, type GarmentKind, type GarmentProduct, type GarmentSize } from '../config/garment'
+import { activeGarment, availableKinds, availableProducts, garmentEntry, garmentIndex, type GarmentKind, type GarmentProduct, type GarmentSize } from '../config/garment'
 import { kindName as kindLabel, productName } from '../editor/garmentLabel'
 
 export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale, onDismissScale }: {
@@ -40,20 +40,31 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
           ))}
         </div>
       )}
-      <div className="chips" role="group" aria-label={t.garmentSection}>
-        {kinds.map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            className="chip"
-            aria-pressed={cur.kind === kind}
-            disabled={loading}
-            onClick={() => onChange(cur.product, kind, cur.size)}
-          >
-            {kindName(kind)}
-          </button>
-        ))}
-      </div>
+      {kinds.length > 0 && (
+        <div className="chips" role="group" aria-label={t.garmentSection}>
+          {kinds.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              className="chip"
+              aria-pressed={cur.kind === kind}
+              disabled={loading}
+              onClick={() => onChange(cur.product, kind, cur.size)}
+            >
+              {kindName(kind)}
+            </button>
+          ))}
+        </div>
+      )}
+      {/* у шоппера один размер — вместо размеров его габарит */}
+      {cur.product === 'bag' ? (
+        <span className="field-hint">
+          {fmt(t.bagInfo, {
+            w: Math.round(Number(activeGarment().measurements.widthMm)),
+            h: Math.round(Number(activeGarment().measurements.heightMm)),
+          })}
+        </span>
+      ) : (
       <div className="field">
         <span className="field-label">{t.sizeLabel}</span>
         <div className="chips chips-sizes" role="group" aria-label={t.sizeLabel}>
@@ -74,6 +85,7 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
           {fmt(t.garmentInfo, { fit: fitName(cur.fit), chest: cur.chestHalf })}
         </span>
       </div>
+      )}
       {from && (
         <div className="notice">
           <span>

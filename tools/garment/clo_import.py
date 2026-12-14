@@ -45,14 +45,18 @@ HOODIE_ZIP_MAP = {"front": [33, 39], "back": [36], "sleeve_left": [15], "sleeve_
 HOODIE_WOMEN_MAP = {"front": [14], "back": [19], "sleeve_left": [12], "sleeve_right": [24], "cuff_left": [6],
                     "cuff_right": [9], "hem_rib": [16, 21], "hood_left": [0], "hood_right": [3],
                     "hood_center": [29, 31, 26], "hood_band": [34, 37], "cord": [40, 43, 46, 49]}
+# шоппер («Daily Bag», id bag_*): перед 9, спинка 6, ручки — две в два слоя. В образце сумка висит на плече
+# под углом — разворачиваем её прямо, передом к зрителю; размер — как у образца (один)
+BAG_MAP = {"front": [9], "back": [6], "handle": [0, 3, 12, 15]}
 NAMES = {"front": "Перед", "back": "Спинка", "sleeve_left": "Рукав левый", "sleeve_right": "Рукав правый",
          "neck": "Горловина", "hem_rib": "Рибана низа", "cuff_left": "Манжета левая", "cuff_right": "Манжета правая",
          "hood_left": "Капюшон левый", "hood_right": "Капюшон правый", "hood_center": "Средник капюшона",
          "hood_band": "Обтачка капюшона", "hood_lining": "Подкладка капюшона", "side_left": "Бочок левый",
-         "side_right": "Бочок правый", "pocket": "Карман", "cord": "Шнурок", "zip": "Молния"}
+         "side_right": "Бочок правый", "pocket": "Карман", "cord": "Шнурок", "zip": "Молния",
+         "handle": "Ручки"}
 PRINTABLE = {"front", "back", "sleeve_left", "sleeve_right", "hood_left", "hood_right"}
 # детали без опорных точек и контура для редактора — только для 3D
-RENDER_ONLY = {"hood_center", "hood_band", "hood_lining", "side_left", "side_right", "pocket", "cord", "zip"}
+RENDER_ONLY = {"handle", "hood_center", "hood_band", "hood_lining", "side_left", "side_right", "pocket", "cord", "zip"}
 REF_CHEST_HALF = 600.0  # образец — размер M
 
 
@@ -167,6 +171,25 @@ def resample(pts, step):
     return np.c_[np.interp(t, s, pts[:, 0]), np.interp(t, s, pts[:, 1])]
 
 
+def upright(V, VT, F, FT, blk, front_ids):
+    """Повернуть модель так, чтобы деталь переда смотрела на +z, а верх выкройки был вверху (+y).
+    Нормаль — средняя по лицевой стороне переда; «вверх» — направление роста v развёртки на переде."""
+    sel = np.isin(blk, front_ids)
+    f = F[sel]
+    n = np.cross(V[f[:, 1]] - V[f[:, 0]], V[f[:, 2]] - V[f[:, 0]]).sum(0)
+    z = n / np.linalg.norm(n)
+    vi = np.unique(f)
+    vt = np.unique(FT[sel])
+    # у glTF FT = F: точка развёртки вершины — та же строка
+    A = np.c_[V[vi], np.ones(len(vi))]
+    up = np.linalg.lstsq(A, VT[vt if len(vt) == len(vi) else vi, 1], rcond=None)[0][:3]
+    y = up - z * (up @ z)
+    y /= np.linalg.norm(y)
+    x = np.cross(y, z)
+    c = V[vi].mean(0)
+    return (V - c) @ np.stack([x, y, z]).T
+
+
 def join_halves(loops, w_left_uv, mm_per_uv):
     """Контур переда из двух половин, стоящих рядом: у левой (в выкройке) половины убираем край у молнии
     (справа), у правой — слева, и соединяем. Обе петли — в одном направлении обхода."""
@@ -200,17 +223,19 @@ def join_halves(loops, w_left_uv, mm_per_uv):
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     obj, gid, chest_half, out_glb, out_json = Path(argv[0]), argv[1], float(argv[2]), Path(argv[3]), Path(argv[4])
-    product = next((p for p in ("hoodie_zip", "hoodie", "sweatshirt") if gid.startswith(p + "_")), "tshirt")
-    kind = "women" if gid.removeprefix(product + "_").startswith("women") else "men"
+    product = next((p for p in ("hoodie_zip", "hoodie", "sweatshirt", "bag") if gid.startswith(p + "_")), "tshirt")
+    kind = "unisex" if product == "bag" else "women" if gid.removeprefix(product + "_").startswith("women") else "men"
     # женская толстовка — свободного кроя
-    fit = "fitted" if kind == "women" and product != "hoodie" else "oversize"
+    fit = "regular" if product == "bag" else "fitted" if kind == "women" and product != "hoodie" else "oversize"
     hoodie = HOODIE_WOMEN_MAP if kind == "women" else HOODIE_MAP
-    pmap = dict({"sweatshirt": DEFAULT_MAP, "hoodie": hoodie, "hoodie_zip": HOODIE_ZIP_MAP}.get(product)
+    pmap = dict({"sweatshirt": DEFAULT_MAP, "hoodie": hoodie, "hoodie_zip": HOODIE_ZIP_MAP, "bag": BAG_MAP}.get(product)
                 or (WTSHIRT_MAP if kind == "women" else TSHIRT_MAP))
     if "--map" in argv:
         pmap = {k: [int(x) for x in v.split("+")] for k, v in
                 (kv.split("=") for kv in argv[argv.index("--map") + 1].split(","))}
     V, VT, F, FT, blk = read_obj(obj)
+    if product == "bag":
+        V = upright(V, VT, F, FT, blk, pmap["front"])
 
     # масштаб выкройки: мм на единицу развёртки — по ширине груди переда; мм на единицу 3D — через отношение длин
     sel = lambda ids: np.isin(blk, ids)
@@ -244,6 +269,8 @@ def main():
     e2 = np.linalg.norm(VT[FT[allp, 0]] - VT[FT[allp, 1]], axis=1)
     ok = e2 > 1e-9
     uv_per_3d = np.median(e2[ok] / np.maximum(e3[ok], 1e-12))
+    if product == "bag":  # размер как у образца (единицы glTF CLO — см)
+        mm_per_uv = 10 / uv_per_3d
     m_per_unit = mm_per_uv * uv_per_3d / 1000
 
     # положение: центр по x и глубине — по корпусу, верх плеч корпуса — y = 0 (как у остальных моделей)
@@ -308,7 +335,7 @@ def main():
             outline = np.array([[0, 0], [W, 0], [W, H], [0, H]])
         # опорные точки: горловина (низ выреза по центру) у переда и спинки, верх оката у рукава
         lm = {}
-        if pid.startswith("hood_") and pid in PRINTABLE:
+        if (pid.startswith("hood_") or product == "bag") and pid in PRINTABLE:
             lm["pieceTop"] = [round(W / 2, 1), 0.0]  # отступы на капюшоне — от верха детали и от её середины
         elif pid in ("front", "back"):
             c = W / 2
@@ -330,6 +357,13 @@ def main():
         print(f"{pid}: {W:.0f}×{H:.0f} мм, {len(P)} вершин, {len(faces)} треугольников")
 
     pc = {p["id"]: p for p in pieces}
+    if product == "bag":
+        fr = pc["front"]
+        meas = {"kind": kind, "product": product, "size": "M", "fit": fit, "source": "clo",
+                "comment": "Модель и выкройки — из образца CLO (tools/garment/clo_import.py), размер как у образца.",
+                "chestHalf": fr["widthMm"], "sleeveBicepHalf": 0, "widthMm": fr["widthMm"], "heightMm": fr["heightMm"]}
+        write_out(kind, product, fit, meas, pieces, out_json, out_glb, m_per_unit)
+        return
     sl = pc["sleeve_left"]
     meas = {"kind": kind, "product": product, "size": gid.split("_")[-1].upper(), "fit": fit,
             "comment": "Модель и выкройки — из образца CLO (tools/garment/clo_import.py), размер M; "
@@ -345,6 +379,10 @@ def main():
         # рибана в два слоя (4 блока: две части × 2 слоя) — длина по одному слою
         layers = 2 if len(pmap["neck"]) == 4 else 1
         meas |= {"neckRibLength": round(pc["neck"]["widthMm"] / layers, 1), "neckRibHeight": pc["neck"]["heightMm"]}
+    write_out(kind, product, fit, meas, pieces, out_json, out_glb, m_per_unit)
+
+
+def write_out(kind, product, fit, meas, pieces, out_json, out_glb, m_per_unit):
     cfg = {"kind": kind, "product": product, "size": meas["size"], "fit": fit, "units": "mm",
            "comment": "Сгенерировано tools/garment/clo_import.py. Координаты в мм от левого верхнего угла габарита "
                       "детали; ось y вниз.",

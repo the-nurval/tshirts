@@ -13,12 +13,15 @@ export function productName(t: Dict, product: GarmentProduct = 'tshirt') {
     sweatshirt: t.productSweatshirt,
     hoodie: t.productHoodie,
     hoodie_zip: t.productHoodieZip,
+    bag: t.productBag,
   }
   return names[product]
 }
 
 /** «Свитшот мужской M · оверсайз» — для файлов, листа и подписей. */
 export function garmentLabel(t: Dict, g: { kind: GarmentKind; size: string; fit: string; product?: GarmentProduct }) {
+  // у шоппера нет кроя и размеров
+  if (g.product === 'bag') return productName(t, g.product)
   const fit = g.fit === 'fitted' ? t.fitFitted : t.fitOversize
   return `${productName(t, g.product)} ${kindName(t, g.kind, g.product).toLowerCase()} ${g.size} · ${fit}`
 }

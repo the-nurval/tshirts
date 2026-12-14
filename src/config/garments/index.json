@@ -90,6 +90,15 @@
     "sleeveBicepHalf": 196.8
   },
   {
+    "id": "bag_unisex_m",
+    "product": "bag",
+    "kind": "unisex",
+    "size": "M",
+    "fit": "regular",
+    "chestHalf": 300.6,
+    "sleeveBicepHalf": 0
+  },
+  {
     "id": "hoodie_men_xs",
     "product": "hoodie",
     "kind": "men",

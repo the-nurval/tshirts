@@ -122,7 +122,9 @@ export function App() {
       }
       setGarmentId(id)
       const origin = scaleFrom ?? garmentId
-      setScaleFrom(hasPrints && origin !== id ? origin : null)
+      // шоппер с одеждой не сравнить — масштабировать не предлагаем
+      const bag = garmentEntry(origin)?.product === 'bag' || garmentEntry(id).product === 'bag'
+      setScaleFrom(hasPrints && origin !== id && !bag ? origin : null)
     } finally {
       setGarmentLoading(false)
     }

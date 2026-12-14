@@ -20,6 +20,7 @@ const ZONES = zonesJson as unknown as Record<string, PrintZone[]>
 export function zones() {
   const g = activeGarment()
   const product = g.product ?? 'tshirt'
+  if (product === 'bag') return ZONES.bag
   return ZONES[product === 'tshirt' ? g.kind : `${product}_${g.kind}`]
 }
 

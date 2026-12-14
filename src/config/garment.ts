@@ -6,8 +6,9 @@ export type PieceId =
   | 'neck' | 'hem_rib' | 'cuff_left' | 'cuff_right'
   // толстовки — только для 3D
   | 'hood_center' | 'hood_band' | 'hood_lining' | 'side_left' | 'side_right' | 'pocket' | 'cord' | 'zip'
-export type GarmentKind = 'men' | 'women'
-export type GarmentProduct = 'tshirt' | 'sweatshirt' | 'hoodie' | 'hoodie_zip'
+/** unisex — изделия без мужского и женского кроя (шоппер) */
+export type GarmentKind = 'men' | 'women' | 'unisex'
+export type GarmentProduct = 'tshirt' | 'sweatshirt' | 'hoodie' | 'hoodie_zip' | 'bag'
 export type GarmentSize = 'XS' | 'S' | 'M' | 'L' | 'XL'
 
 export interface GarmentPiece {
@@ -72,7 +73,7 @@ export function availableKinds(product: GarmentProduct): GarmentKind[] {
 
 /** Изделия, для которых есть собранные модели */
 export function availableProducts(): GarmentProduct[] {
-  return (['tshirt', 'sweatshirt', 'hoodie', 'hoodie_zip'] as const).filter((p) => garmentIndex.some((g) => g.product === p))
+  return (['tshirt', 'sweatshirt', 'hoodie', 'hoodie_zip', 'bag'] as const).filter((p) => garmentIndex.some((g) => g.product === p))
 }
 
 export function garmentEntry(id: string) {
@@ -110,6 +111,7 @@ export function setActiveGarment(g: GarmentConfig) {
 
 /** Метка футболки для имён файлов: men-M, women-S */
 export function garmentSlug(g: { kind: GarmentKind; size: GarmentSize; product?: GarmentProduct }) {
+  if (g.product === 'bag') return 'bag'
   const base = `${g.kind}-${g.size}`
   return !g.product || g.product === 'tshirt' ? base : `${g.product}-${base}`
 }
