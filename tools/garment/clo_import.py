@@ -34,8 +34,49 @@ PRINTABLE = {"front", "back", "sleeve_left", "sleeve_right"}
 REF_CHEST_HALF = 600.0  # образец — размер M
 
 
+def read_gltf(path: Path):
+    """То же из glTF CLO («gltf thick»): блоки — части сетки ткани Cloth_mesh по порядку (у каждой детали
+    тоже три подряд: лицевая, изнанка, кромка). Строчки и фурнитура — отдельные сетки, их не берём.
+    Положение и развёртка у вершины общие, поэтому FT = F."""
+    g = json.loads(path.read_text(encoding="utf-8"))
+    bins = {}
+
+    def acc(i):
+        a = g["accessors"][i]
+        bv = g["bufferViews"][a["bufferView"]]
+        if bv["buffer"] not in bins:
+            bins[bv["buffer"]] = (path.parent / g["buffers"][bv["buffer"]]["uri"]).read_bytes()
+        n = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}[a["type"]]
+        dt = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}[a["componentType"]]
+        off = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+        stride = bv.get("byteStride", 0)
+        if stride and stride != n * np.dtype(dt).itemsize:
+            raw = np.frombuffer(bins[bv["buffer"]], np.uint8, a["count"] * stride, off).reshape(-1, stride)
+            return raw[:, :n * np.dtype(dt).itemsize].copy().view(dt).reshape(a["count"], n).squeeze()
+        return np.frombuffer(bins[bv["buffer"]], dt, a["count"] * n, off).reshape(a["count"], n).squeeze()
+
+    mi = next(i for i, m in enumerate(g["meshes"]) if m.get("name") == "Cloth_mesh")
+    node = next(n for n in g["nodes"] if n.get("mesh") == mi)
+    if any(k in node for k in ("matrix", "rotation", "scale", "translation")):
+        raise SystemExit(f"{path}: у сетки ткани есть преобразование узла — не поддержано")
+    V, VT, F, blk, base = [], [], [], [], 0
+    for b, p in enumerate(g["meshes"][mi]["primitives"]):
+        pos = acc(p["attributes"]["POSITION"]).astype(float)
+        uv = acc(p["attributes"]["TEXCOORD_0"]).astype(float)
+        idx = acc(p["indices"]).astype(np.int64).reshape(-1, 3)
+        V.append(pos)
+        VT.append(np.c_[uv[:, 0], 1 - uv[:, 1]])  # glTF: v вниз; как в OBJ — v вверх
+        F.append(idx + base)
+        blk.append(np.full(len(idx), b))
+        base += len(pos)
+    F = np.concatenate(F)
+    return np.concatenate(V), np.concatenate(VT), F, F.copy(), np.concatenate(blk)
+
+
 def read_obj(path: Path):
-    """Вершины, развёртка и треугольники с номером блока (usemtl)."""
+    """Вершины, развёртка и треугольники с номером блока (usemtl). Файл .gltf — через read_gltf."""
+    if path.suffix == ".gltf":
+        return read_gltf(path)
     cache = path.with_suffix(".npz")
     if cache.exists() and cache.stat().st_mtime > path.stat().st_mtime:
         d = np.load(cache)
