@@ -50,8 +50,8 @@
     "kind": "women",
     "size": "XS",
     "fit": "fitted",
-    "chestHalf": 410,
-    "sleeveBicepHalf": 148
+    "chestHalf": 410.0,
+    "sleeveBicepHalf": 161.4
   },
   {
     "id": "women_s",
@@ -59,8 +59,8 @@
     "kind": "women",
     "size": "S",
     "fit": "fitted",
-    "chestHalf": 430,
-    "sleeveBicepHalf": 155
+    "chestHalf": 430.0,
+    "sleeveBicepHalf": 169.2
   },
   {
     "id": "women_m",
@@ -68,8 +68,8 @@
     "kind": "women",
     "size": "M",
     "fit": "fitted",
-    "chestHalf": 450,
-    "sleeveBicepHalf": 162
+    "chestHalf": 450.0,
+    "sleeveBicepHalf": 177.1
   },
   {
     "id": "women_l",
@@ -77,8 +77,8 @@
     "kind": "women",
     "size": "L",
     "fit": "fitted",
-    "chestHalf": 475,
-    "sleeveBicepHalf": 170
+    "chestHalf": 475.0,
+    "sleeveBicepHalf": 186.9
   },
   {
     "id": "women_xl",
@@ -86,8 +86,8 @@
     "kind": "women",
     "size": "XL",
     "fit": "fitted",
-    "chestHalf": 500,
-    "sleeveBicepHalf": 178
+    "chestHalf": 500.0,
+    "sleeveBicepHalf": 196.8
   },
   {
     "id": "sweatshirt_men_xs",

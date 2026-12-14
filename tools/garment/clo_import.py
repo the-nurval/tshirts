@@ -9,7 +9,8 @@
 положение принта берём прямо из неё. Детали опознаются по номеру блока (--map). По умолчанию — по id:
 свитшот (sweatshirt_*) — перед 9, спинка 6, рукава 0/3, манжеты 12/18, рибана низа 15, горловина 21+24;
 футболка (купленная «TShirt Short Sleeve - Basics», gltf thick) — перед 6, спинка 0, рукава 12/9,
-горловина 3 (рибана) + 15 (тесьма по спинке изнутри).
+горловина 3 (рибана) + 15 (тесьма по спинке изнутри); женская (купленная «Women T-Shirt», gltf thick,
+id women_*) — перед 0, спинка 3, рукава 6/9, горловина 12.
 
 Масштаб: полуобхват груди образца (ширина переда по выкройке) приводится к chestHalf; остальные
 размеры строятся пропорционально — модель и выкройки целиком масштабируются тем же коэффициентом.
@@ -26,6 +27,7 @@ import bmesh
 import numpy as np
 
 TSHIRT_MAP = {"front": [6], "back": [0], "sleeve_left": [12], "sleeve_right": [9], "neck": [3, 15]}
+WTSHIRT_MAP = {"front": [0], "back": [3], "sleeve_left": [6], "sleeve_right": [9], "neck": [12]}
 DEFAULT_MAP = {"front": [9], "back": [6], "sleeve_left": [0], "sleeve_right": [3], "cuff_left": [12],
                "cuff_right": [18], "hem_rib": [15], "neck": [21, 24]}
 NAMES = {"front": "Перед", "back": "Спинка", "sleeve_left": "Рукав левый", "sleeve_right": "Рукав правый",
@@ -149,7 +151,9 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     obj, gid, chest_half, out_glb, out_json = Path(argv[0]), argv[1], float(argv[2]), Path(argv[3]), Path(argv[4])
     product = "sweatshirt" if gid.startswith("sweatshirt") else "tshirt"
-    pmap = dict(DEFAULT_MAP if product == "sweatshirt" else TSHIRT_MAP)
+    kind = "women" if gid.startswith(("women", "sweatshirt_women")) else "men"
+    fit = "fitted" if kind == "women" else "oversize"
+    pmap = dict(DEFAULT_MAP if product == "sweatshirt" else WTSHIRT_MAP if kind == "women" else TSHIRT_MAP)
     if "--map" in argv:
         pmap = {k: [int(x) for x in v.split("+")] for k, v in
                 (kv.split("=") for kv in argv[argv.index("--map") + 1].split(","))}
@@ -256,7 +260,7 @@ def main():
 
     pc = {p["id"]: p for p in pieces}
     sl = pc["sleeve_left"]
-    meas = {"kind": "men", "product": product, "size": gid.split("_")[-1].upper(), "fit": "oversize",
+    meas = {"kind": kind, "product": product, "size": gid.split("_")[-1].upper(), "fit": fit,
             "comment": "Модель и выкройки — из образца CLO (tools/garment/clo_import.py), размер M; "
                        "остальные размеры — пропорционально по полуобхвату груди.",
             "source": "clo", "chestHalf": chest_half, "bodyLength": pc["front"]["heightMm"],
@@ -270,7 +274,7 @@ def main():
         # рибана в два слоя (4 блока: две части × 2 слоя) — длина по одному слою
         layers = 2 if len(pmap["neck"]) == 4 else 1
         meas |= {"neckRibLength": round(pc["neck"]["widthMm"] / layers, 1), "neckRibHeight": pc["neck"]["heightMm"]}
-    cfg = {"kind": "men", "product": product, "size": meas["size"], "fit": "oversize", "units": "mm",
+    cfg = {"kind": kind, "product": product, "size": meas["size"], "fit": fit, "units": "mm",
            "comment": "Сгенерировано tools/garment/clo_import.py. Координаты в мм от левого верхнего угла габарита "
                       "детали; ось y вниз.",
            "measurements": meas, "pieces": pieces}

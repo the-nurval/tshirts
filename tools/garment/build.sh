@@ -22,13 +22,14 @@ export CRINKLE_ITERS="${CRINKLE_ITERS:-40}" SEAM_TANGENT="${SEAM_TANGENT:-0}"
 
 build_one() {
   local name="$1" preview=() body="$BODY_MEN" glb="public/models/tshirt_$name.glb" girth=0
-  # мужские свитшот и футболка — готовые модели из CLO (tools/garment/clo_import.py), пути к OBJ —
-  # CLO_SWEATSHIRT_OBJ и CLO_TSHIRT_OBJ (в репозиторий не кладём); SWEAT_SIM=1 / TEE_SIM=1 — собрать по-старому,
-  # симуляцией по меркам
+  # мужские свитшот и футболка и женская футболка — готовые модели из CLO (tools/garment/clo_import.py), пути
+  # к OBJ/glTF — CLO_SWEATSHIRT_OBJ, CLO_TSHIRT_OBJ и CLO_WTSHIRT_OBJ (в репозиторий не кладём);
+  # SWEAT_SIM=1 / TEE_SIM=1 / WTEE_SIM=1 — собрать по-старому, симуляцией по меркам
   local clo_obj="" clo_glb=""
   case "$name" in
     sweatshirt_men_*) [ "${SWEAT_SIM:-0}" != 1 ] && clo_obj="${CLO_SWEATSHIRT_OBJ:--}" clo_glb="public/models/$name.glb";;
     men_*) [ "${TEE_SIM:-0}" != 1 ] && clo_obj="${CLO_TSHIRT_OBJ:--}" clo_glb="public/models/tshirt_$name.glb";;
+    women_*) [ "${WTEE_SIM:-0}" != 1 ] && clo_obj="${CLO_WTSHIRT_OBJ:--}" clo_glb="public/models/tshirt_$name.glb";;
   esac
   if [ -n "$clo_obj" ]; then
     if [ "$clo_obj" = - ]; then echo "$name: пропущен (нужен путь к OBJ из CLO)"; return 0; fi
