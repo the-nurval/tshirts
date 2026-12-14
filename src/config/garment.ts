@@ -5,10 +5,12 @@ export type PieceId =
   | 'front' | 'back' | 'sleeve_left' | 'sleeve_right' | 'hood_left' | 'hood_right'
   | 'neck' | 'hem_rib' | 'cuff_left' | 'cuff_right'
   // толстовки — только для 3D
-  | 'hood_center' | 'hood_band' | 'hood_lining' | 'side_left' | 'side_right' | 'pocket' | 'cord' | 'zip'
+  | 'hood_center' | 'hood_band' | 'hood_lining' | 'side_left' | 'side_right' | 'pocket' | 'cord' | 'zip' | 'lining'
+  // шоппер
+  | 'handle'
 /** unisex — изделия без мужского и женского кроя (шоппер) */
 export type GarmentKind = 'men' | 'women' | 'unisex'
-export type GarmentProduct = 'tshirt' | 'sweatshirt' | 'hoodie' | 'hoodie_zip' | 'bag'
+export type GarmentProduct = 'tshirt' | 'sweatshirt' | 'hoodie' | 'hoodie_oversize' | 'hoodie_zip' | 'bag'
 export type GarmentSize = 'XS' | 'S' | 'M' | 'L' | 'XL'
 
 export interface GarmentPiece {
@@ -73,7 +75,7 @@ export function availableKinds(product: GarmentProduct): GarmentKind[] {
 
 /** Изделия, для которых есть собранные модели */
 export function availableProducts(): GarmentProduct[] {
-  return (['tshirt', 'sweatshirt', 'hoodie', 'hoodie_zip', 'bag'] as const).filter((p) => garmentIndex.some((g) => g.product === p))
+  return (['tshirt', 'sweatshirt', 'hoodie', 'hoodie_oversize', 'hoodie_zip', 'bag'] as const).filter((p) => garmentIndex.some((g) => g.product === p))
 }
 
 export function garmentEntry(id: string) {

@@ -48,6 +48,7 @@ export const ru = {
   productTshirt: 'Футболка',
   productSweatshirt: 'Свитшот',
   productHoodie: 'Толстовка',
+  productHoodieOversize: 'Толстовка оверсайз',
   productHoodieZip: 'Толстовка на молнии',
   productBag: 'Шоппер',
   bagInfo: 'Размер {w} × {h} мм.',

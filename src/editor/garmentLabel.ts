@@ -12,6 +12,7 @@ export function productName(t: Dict, product: GarmentProduct = 'tshirt') {
     tshirt: t.productTshirt,
     sweatshirt: t.productSweatshirt,
     hoodie: t.productHoodie,
+    hoodie_oversize: t.productHoodieOversize,
     hoodie_zip: t.productHoodieZip,
     bag: t.productBag,
   }

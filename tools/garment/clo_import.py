@@ -48,15 +48,25 @@ HOODIE_WOMEN_MAP = {"front": [14], "back": [19], "sleeve_left": [12], "sleeve_ri
 # шоппер («Daily Bag», id bag_*): перед 9, спинка 6, ручки — две в два слоя. В образце сумка висит на плече
 # под углом — разворачиваем её прямо, передом к зрителю; размер — как у образца (один)
 BAG_MAP = {"front": [9], "back": [6], "handle": [0, 3, 12, 15]}
+# женская оверсайз укороченная («BASIC OVERSIZED HOODIE», id hoodie_oversize_women_*): рукав спущенный, у переда,
+# спинки, рукавов и капюшона есть подкладка; рибана низа из двух частей
+HOODIE_OVERSIZE_MAP = {"front": [30], "back": [36], "sleeve_left": [0], "sleeve_right": [3], "cuff_left": [6],
+                       "cuff_right": [9], "hem_rib": [33, 39], "hood_left": [12], "hood_right": [15],
+                       "hood_lining": [21, 27], "lining": [42, 45, 18, 24]}
+# женская на молнии («Parte_4_Materiais», id hoodie_zip_women_*): сетка крупная; капюшон из двух частей,
+# рибана низа из трёх (спинка и две полочки)
+HOODIE_ZIP_WOMEN_MAP = {"front": [26, 21], "back": [4], "sleeve_left": [0], "sleeve_right": [2], "cuff_left": [6],
+                        "cuff_right": [9], "hem_rib": [12, 23, 28], "hood_left": [15], "hood_right": [18],
+                        "zip": [31, 34]}
 NAMES = {"front": "Перед", "back": "Спинка", "sleeve_left": "Рукав левый", "sleeve_right": "Рукав правый",
          "neck": "Горловина", "hem_rib": "Рибана низа", "cuff_left": "Манжета левая", "cuff_right": "Манжета правая",
          "hood_left": "Капюшон левый", "hood_right": "Капюшон правый", "hood_center": "Средник капюшона",
          "hood_band": "Обтачка капюшона", "hood_lining": "Подкладка капюшона", "side_left": "Бочок левый",
          "side_right": "Бочок правый", "pocket": "Карман", "cord": "Шнурок", "zip": "Молния",
-         "handle": "Ручки"}
+         "handle": "Ручки", "lining": "Подкладка"}
 PRINTABLE = {"front", "back", "sleeve_left", "sleeve_right", "hood_left", "hood_right"}
 # детали без опорных точек и контура для редактора — только для 3D
-RENDER_ONLY = {"handle", "hood_center", "hood_band", "hood_lining", "side_left", "side_right", "pocket", "cord", "zip"}
+RENDER_ONLY = {"lining", "handle", "hood_center", "hood_band", "hood_lining", "side_left", "side_right", "pocket", "cord", "zip"}
 REF_CHEST_HALF = 600.0  # образец — размер M
 
 
@@ -223,12 +233,15 @@ def join_halves(loops, w_left_uv, mm_per_uv):
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     obj, gid, chest_half, out_glb, out_json = Path(argv[0]), argv[1], float(argv[2]), Path(argv[3]), Path(argv[4])
-    product = next((p for p in ("hoodie_zip", "hoodie", "sweatshirt", "bag") if gid.startswith(p + "_")), "tshirt")
+    product = next((p for p in ("hoodie_zip", "hoodie_oversize", "hoodie", "sweatshirt", "bag") if gid.startswith(p + "_")), "tshirt")
     kind = "unisex" if product == "bag" else "women" if gid.removeprefix(product + "_").startswith("women") else "men"
     # женская толстовка — свободного кроя
-    fit = "regular" if product == "bag" else "fitted" if kind == "women" and product != "hoodie" else "oversize"
+    fit = ("regular" if product == "bag" else "oversize" if kind == "men" or product in ("hoodie", "hoodie_oversize")
+           else "fitted")
     hoodie = HOODIE_WOMEN_MAP if kind == "women" else HOODIE_MAP
-    pmap = dict({"sweatshirt": DEFAULT_MAP, "hoodie": hoodie, "hoodie_zip": HOODIE_ZIP_MAP, "bag": BAG_MAP}.get(product)
+    pmap = dict({"sweatshirt": DEFAULT_MAP, "hoodie": hoodie, "bag": BAG_MAP,
+                 "hoodie_zip": HOODIE_ZIP_WOMEN_MAP if kind == "women" else HOODIE_ZIP_MAP,
+                 "hoodie_oversize": HOODIE_OVERSIZE_MAP}.get(product)
                 or (WTSHIRT_MAP if kind == "women" else TSHIRT_MAP))
     if "--map" in argv:
         pmap = {k: [int(x) for x in v.split("+")] for k, v in

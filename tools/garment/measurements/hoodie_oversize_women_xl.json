@@ -1,0 +1,8 @@
+{
+  "kind": "women",
+  "product": "hoodie_oversize",
+  "size": "XL",
+  "fit": "oversize",
+  "comment": "Модель — из купленного образца CLO «BASIC OVERSIZED HOODIE» (tools/garment/clo_import.py). Крой оверсайз, укороченная: M — как у образца (полуобхват ~630 мм), шаг между размерами 20 мм.",
+  "chestHalf": 670
+}

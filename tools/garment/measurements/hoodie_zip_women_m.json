@@ -1,0 +1,8 @@
+{
+  "kind": "women",
+  "product": "hoodie_zip",
+  "size": "M",
+  "fit": "fitted",
+  "comment": "Модель — из купленного образца CLO «Parte_4_Materiais» (tools/garment/clo_import.py). M — как у образца (полуобхват ~470 мм), шаг 20 мм.",
+  "chestHalf": 470
+}
