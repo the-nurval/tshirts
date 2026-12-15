@@ -4,6 +4,7 @@ import { fmt, useT } from '../i18n'
 import { pieceById, pieceReference, printablePieces, printOffsets, type Design, type PrintPieceId } from '../editor/design'
 import { makeZip } from '../editor/zip'
 import { printQuality } from '../editor/quality'
+import { getImage } from '../editor/images'
 import { fileTag, getOrderName, savedOrderInput, setOrderName } from '../editor/order'
 import { isPrintOk } from '../editor/zones'
 import { ExportTooLargeError, PX_PER_MM, downloadBlob, mmToExportPx, printBounds, renderPiecePng } from '../editor/exportPrints'
@@ -13,6 +14,9 @@ import type { EffectMode } from '../editor/effects'
 import { usePieceName } from './PieceTabs'
 import { cloudEnabled } from '../config/cloud'
 import { shareDesign } from '../editor/share'
+import { renderSpecPages, type SpecText } from '../editor/specSheet'
+import { canvasesToPdf } from '../editor/pdf'
+import { exportFileName } from '../editor/exportPrints'
 
 
 export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { design: Design; hiddenCount: number; fabricColor: string; garmentId: string }) {
@@ -74,6 +78,46 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
       }
       downloadBlob(blob, mockupFileName())
       if (cloudEnabled() && !link) setError(t.qrFailed)
+    })
+
+  /** Размер файла печати детали — с округлением до целых пикселей 300 dpi, как в самом файле. */
+  const fileSize = (p: PrintPieceId) => {
+    const b = printBounds(design[p])!
+    return { w: mmToExportPx(b.w) / PX_PER_MM, h: mmToExportPx(b.h) / PX_PER_MM }
+  }
+
+  const specText = (): SpecText => {
+    const effectName: Record<EffectMode, string> = { halftone: t.effectHalftone, halftoneSoft: t.effectHalftoneSoft, grunge: t.effectGrunge }
+    return {
+      title: t.specTitle,
+      orderLine: getOrderName() ? fmt(t.orderLine, { name: getOrderName() }) : '',
+      garmentLine: garmentLabel(t, garmentFacts()),
+      fabricLine: fmt(t.sheetFabric, { hex: fabricColor.toUpperCase() }),
+      dateLine: new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }),
+      pageLine: (n, total) => fmt(t.specPage, { n, total }),
+      pieceName,
+      fileLine: (p) => {
+        const s = fileSize(p)
+        return fmt(t.specFile, { name: exportFileName(p, s.w, s.h), w: Math.round(s.w), h: Math.round(s.h) })
+      },
+      refName: (kind) => ({ neck: t.specFromNeck, sleeveTop: t.specFromSleeveTop, pieceTop: t.specFromPieceTop })[kind],
+      centreName: t.fromCentre,
+      columns: { n: '№', print: t.specColPrint, size: t.specColSize, top: '', centre: t.specColCentre, angle: t.specColAngle, effect: t.specColEffect },
+      printName: (it) => (it.text ? `«${it.text.content.replace(/\n/g, ' ')}»` : (getImage(it.imageId)?.name ?? '')),
+      effectName: (it) => (it.effect ? effectName[it.effect.mode].toLowerCase() : '—'),
+      mm: t.mm,
+      left: t.toLeft,
+      right: t.toRight,
+      centred: t.sheetCentred,
+      footer: t.specFooter,
+    }
+  }
+
+  const specPdf = () => canvasesToPdf(renderSpecPages(design, fabricColor, specText()))
+
+  const exportSpec = () =>
+    run('spec', async () => {
+      downloadBlob(await specPdf(), `spec_${fileTag()}.pdf`)
     })
 
   /** Текст «куда класть»: по каждому файлу — размер, положение на детали и принты внутри. */
@@ -139,6 +183,7 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
         rendered.push({ piece: p.id, ...file })
       }
       files.push({ name: `placement_${fileTag()}.txt`, data: placementText(rendered) })
+      files.push({ name: `spec_${fileTag()}.pdf`, data: await specPdf() })
       const link = await qrLink()
       const sheet = await renderMockupSheet(design, fabricColor, sheetText(), link)
       if (sheet) files.push({ name: mockupFileName(), data: sheet })
@@ -262,6 +307,14 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
         <span className="field-hint">{t.exportMockupHint}</span>
         {cloudEnabled() && <span className="field-hint">{t.qrHint}</span>}
       </div>
+      {pieces.length > 0 && (
+        <div className="field">
+          <button type="button" className="button" disabled={busy !== null} onClick={exportSpec}>
+            {busy === 'spec' ? t.exportBusy : t.exportSpec}
+          </button>
+          <span className="field-hint">{t.exportSpecHint}</span>
+        </div>
+      )}
       {error && <span className="field-error">{error}</span>}
     </section>
   )
