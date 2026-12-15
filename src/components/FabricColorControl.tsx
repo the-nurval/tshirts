@@ -9,7 +9,7 @@ export function normalizeHex(input: string): string | null {
   return null
 }
 
-export function FabricColorControl({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
+export function FabricColorControl({ value, onChange, label }: { value: string; onChange: (hex: string) => void; label?: string }) {
   const t = useT()
   const id = useId()
   const [text, setText] = useState(value)
@@ -25,14 +25,14 @@ export function FabricColorControl({ value, onChange }: { value: string; onChang
   return (
     <div className="field">
       <label className="field-label" htmlFor={id}>
-        {t.fabricColor}
+        {label ?? t.fabricColor}
       </label>
       <div className="color-row">
         <input
           className="color-swatch"
           type="color"
           value={value}
-          aria-label={t.fabricColor}
+          aria-label={label ?? t.fabricColor}
           onChange={(e) => onChange(e.target.value)}
         />
         <input

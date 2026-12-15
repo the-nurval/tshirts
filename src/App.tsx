@@ -21,6 +21,8 @@ import {
   type GarmentSize,
 } from './config/garment'
 import { moveDesignToGarment, scaleDesign } from './editor/garmentSwitch'
+import { DEFAULT_MM_PER_PX, DEFAULT_TEXT, type TextSpec } from './editor/text'
+import { buildTextImage, textPxSize } from './editor/textImage'
 import {
   emptyDesign,
   hasPiece,
@@ -28,6 +30,7 @@ import {
   newId,
   pieceById,
   pieceReference,
+  rotatedHalfSize,
   visibleDesign,
   type Crop,
   type Design,
@@ -87,6 +90,12 @@ export function App() {
   const clipboard = useRef<{ piece: PrintPieceId; item: PrintItem } | null>(null)
   /** Отложенная вставка скопированного принта — отменяется, если в буфере оказалась картинка. */
   const pendingPaste = useRef(0)
+
+  /** Последний дизайн — для правок, которые завершаются асинхронно (надпись собирается после загрузки шрифта). */
+  const designRef = useRef(design)
+  designRef.current = design
+  /** Номер последней правки надписи по каждому принту — устаревшие результаты отбрасываем. */
+  const textSeq = useRef(new Map<string, number>())
 
   const dispatch = useCallback(
     (action: DesignAction, opts?: { gesture?: boolean; coalesce?: string }) =>
@@ -232,6 +241,56 @@ export function App() {
     }
     dispatch({ type: 'add', piece, item })
     setSelectedId(item.id)
+  }
+
+  /** Новая надпись: строка 30 мм, встаёт в основную зону детали, как загруженная картинка. */
+  const addText = async () => {
+    const spec: TextSpec = { ...DEFAULT_TEXT, content: t.textDefault }
+    const r = await buildTextImage(spec)
+    const zone = defaultZone(piece)
+    const base = { widthMm: r.widthPx * DEFAULT_MM_PER_PX, heightMm: r.heightPx * DEFAULT_MM_PER_PX, angle: 0 }
+    const p = pieceById(piece)
+    const item: PrintItem = {
+      id: newId('print'),
+      imageId: r.imageId,
+      cx: pieceReference(p).centreX,
+      cy: p.heightMm / 2,
+      zoneId: null,
+      effect: null,
+      text: spec,
+      ...base,
+      ...(zone ? placeInZone(base, zone) : {}),
+    }
+    dispatch({ type: 'add', piece, item })
+    setSelectedId(item.id)
+  }
+
+  /**
+   * Правка надписи: картинка собирается заново. Размер букв (мм на пиксель) не меняется —
+   * меняется только габарит; верхний край и центр по горизонтали остаются на месте.
+   */
+  const updateText = async (patch: Partial<TextSpec>) => {
+    if (!selected?.text) return
+    const id = selected.id
+    const at = piece
+    const seq = (textSeq.current.get(id) ?? 0) + 1
+    textSeq.current.set(id, seq)
+    const spec = { ...selected.text, ...patch }
+    const old = await textPxSize(selected.imageId, selected.text)
+    const r = await buildTextImage(spec)
+    if (textSeq.current.get(id) !== seq) return
+    const cur = designRef.current[at].find((it) => it.id === id)
+    if (!cur) return
+    // Обрезка относится к старой картинке — у новой её нет
+    const visW = cur.widthMm / (cur.crop?.w ?? 1)
+    const k = visW / old.widthPx
+    const next = { ...cur, widthMm: r.widthPx * k, heightMm: r.heightPx * k, crop: undefined }
+    const top = cur.cy - rotatedHalfSize(cur).halfH
+    const cy = top + rotatedHalfSize(next).halfH
+    dispatch(
+      { type: 'update', piece: at, id, patch: { text: spec, imageId: r.imageId, widthMm: next.widthMm, heightMm: next.heightMm, crop: undefined, cy, zoneId: pickZone(at, { ...next, cy }) } },
+      { coalesce: `text:${id}` },
+    )
   }
 
   const moveToZone = (zoneId: string) => {
@@ -471,6 +530,8 @@ export function App() {
               onEffect={setEffect}
               onPatch={patchSelected}
               onCrop={applyCrop}
+              onAddText={addText}
+              onText={updateText}
               fabricColor={fabricColor}
               inputId={UPLOAD_INPUT_ID}
             />

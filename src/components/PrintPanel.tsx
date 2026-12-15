@@ -4,6 +4,8 @@ import { pieceById, pieceReference, printOffsets, rotatedHalfSize, type Crop, ty
 import { printQuality, type PrintQuality } from '../editor/quality'
 import { getImage } from '../editor/images'
 import { CropDialog } from './CropDialog'
+import { TextControls } from './TextControls'
+import type { TextSpec } from '../editor/text'
 import { NumField, formatNum } from './NumField'
 import { usePieceName } from './PieceTabs'
 import { zoneById, zoneRect, zoneStatus, zonesForPiece } from '../editor/zones'
@@ -29,9 +31,11 @@ interface Props {
   onSelect: (id: string) => void
   onLayer: (id: string, action: 'up' | 'down' | 'hide') => void
   onCrop: (crop: Crop | null) => void
+  onAddText: () => Promise<void>
+  onText: (patch: Partial<TextSpec>) => void
 }
 
-export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, onPatch, fabricColor, inputId, onPasteImage, items, selectedId, onSelect, onLayer, onCrop }: Props) {
+export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, onPatch, fabricColor, inputId, onPasteImage, items, selectedId, onSelect, onLayer, onCrop, onAddText, onText }: Props) {
   const t = useT()
   const pieceName = usePieceName()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -75,6 +79,16 @@ export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffe
         <button type="button" className="button button-primary" onClick={() => inputRef.current?.click()}>
           {t.uploadPrint}
         </button>
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            setError(null)
+            onAddText().catch(() => setError(t.textFontError))
+          }}
+        >
+          {t.addText}
+        </button>
         <input
           ref={inputRef}
           id={inputId}
@@ -88,14 +102,15 @@ export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffe
         {error && <span className="field-error">{error}</span>}
       </div>
       {items.length > 0 && <Layers items={items} selectedId={selectedId} onSelect={onSelect} onLayer={onLayer} />}
-      {selected ? <PrintInfo key={selected.id} piece={piece} item={selected} onDelete={onDelete} onZone={onZone} onPatch={onPatch} onCrop={onCrop}>
+      {selected ? <PrintInfo key={selected.id} piece={piece} item={selected} onDelete={onDelete} onZone={onZone} onPatch={onPatch} onCrop={onCrop} onText={onText}>
           <EffectControls item={selected} fabricColor={fabricColor} onChange={onEffect} />
         </PrintInfo> : <p className="muted">{t.noSelection}</p>}
     </section>
   )
 }
 
-function PrintInfo({ piece, item, onDelete, onZone, onPatch, onCrop, children }: {
+function PrintInfo({ piece, item, onDelete, onZone, onPatch, onCrop, onText, children }: {
+  onText: (patch: Partial<TextSpec>) => void
   onCrop: (crop: Crop | null) => void
   children?: ReactNode
   piece: PrintPieceId
@@ -128,6 +143,7 @@ function PrintInfo({ piece, item, onDelete, onZone, onPatch, onCrop, children }:
 
   return (
     <>
+      {item.text && <TextControls key={item.id} spec={item.text} onChange={onText} />}
       <div className="num-grid">
         <NumField id="print-w" label={t.printWidth} unit={t.mm} value={item.widthMm} onCommit={(v) => setWidth(v)} onStep={(v) => setWidth(v, key('size'))} />
         <button
@@ -233,7 +249,7 @@ function Layers({ items, selectedId, onSelect, onLayer }: {
       <ul className="layers">
         {rows.map((it, i) => {
           const img = getImage(it.imageId)
-          const name = img?.name ?? t.layerUnnamed
+          const name = it.text ? `«${it.text.content.replace(/\n/g, ' ')}»` : (img?.name ?? t.layerUnnamed)
           return (
             <li key={it.id} className={`layer${it.id === selectedId ? ' is-selected' : ''}${it.hidden ? ' is-hidden' : ''}`}>
               <button

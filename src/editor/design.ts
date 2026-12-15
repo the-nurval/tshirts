@@ -1,5 +1,6 @@
 import { activeGarment, type GarmentConfig, type GarmentPiece, type PieceId } from '../config/garment'
 import type { PrintEffect } from './effects'
+import type { TextSpec } from './text'
 
 /** Принт на детали. Все размеры — в мм в системе координат детали (от левого верхнего угла габарита, y вниз). */
 export interface PrintItem {
@@ -19,6 +20,8 @@ export interface PrintItem {
   hidden?: boolean
   /** Обрезка: видимая часть картинки в долях её размера (0…1). Нет — картинка целиком. */
   crop?: Crop
+  /** Надпись: картинка принта собрана из этого текста (меняется вместе с ним). */
+  text?: TextSpec
   /** Зона печати, к которой привязан принт (null — вне зон). */
   zoneId: string | null
   /** Растр или потёртость (null — сплошная заливка). */

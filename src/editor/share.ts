@@ -7,6 +7,7 @@
  */
 import { CLOUD, cloudEnabled } from '../config/cloud'
 import { PRINT_PIECE_IDS, type Crop, type Design, type PrintItem } from './design'
+import { isTextSpec } from './text'
 import { EFFECT_DEFAULTS, type PrintEffect } from './effects'
 import { getImage, loadPrintImage } from './images'
 
@@ -124,6 +125,7 @@ export async function loadSharedDesign(id: string): Promise<SharedDesign> {
       ...(it.flipX === true ? { flipX: true } : {}),
       ...(it.hidden === true ? { hidden: true } : {}),
       ...(cleanCrop(it.crop) ? { crop: cleanCrop(it.crop)! } : {}),
+      ...(isTextSpec(it.text) ? { text: { content: it.text.content, font: it.text.font, bold: it.text.bold, color: it.text.color, spacing: it.text.spacing, align: it.text.align } } : {}),
     }))
   }
   for (const [imageId, meta] of Object.entries(data.images ?? {})) {
