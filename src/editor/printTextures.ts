@@ -72,7 +72,7 @@ export function drawPrints(
   ctx.imageSmoothingQuality = 'high'
   for (const it of items) {
     const img = getImage(it.imageId)
-    if (!img) continue
+    if (!img || it.hidden) continue
     ctx.setTransform(ppm, 0, 0, ppm, -originX * ppm, -originY * ppm)
     ctx.translate(it.cx, it.cy)
     ctx.rotate((it.angle * Math.PI) / 180)

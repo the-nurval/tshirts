@@ -15,6 +15,8 @@ export interface PrintItem {
   angle: number
   /** Картинка отражена слева направо (зеркально). */
   flipX?: boolean
+  /** Скрыт в слоях: не виден и не идёт в печать. */
+  hidden?: boolean
   /** Зона печати, к которой привязан принт (null — вне зон). */
   zoneId: string | null
   /** Растр или потёртость (null — сплошная заливка). */
@@ -48,6 +50,8 @@ export type DesignAction =
   | { type: 'update'; piece: PrintPieceId; id: string; patch: Partial<PrintItem> }
   | { type: 'remove'; piece: PrintPieceId; id: string }
   | { type: 'replace'; design: Design }
+  /** Сдвиг принта в стопке слоёв: +1 — выше (ближе к зрителю), −1 — ниже. */
+  | { type: 'move'; piece: PrintPieceId; id: string; by: 1 | -1 }
 
 export function designReducer(state: Design, action: DesignAction): Design {
   if (action.type === 'replace') return action.design
@@ -59,7 +63,26 @@ export function designReducer(state: Design, action: DesignAction): Design {
       return { ...state, [action.piece]: list.map((it) => (it.id === action.id ? { ...it, ...action.patch } : it)) }
     case 'remove':
       return { ...state, [action.piece]: list.filter((it) => it.id !== action.id) }
+    case 'move': {
+      const i = list.findIndex((it) => it.id === action.id)
+      const j = i + action.by
+      if (i < 0 || j < 0 || j >= list.length) return state
+      const next = [...list]
+      ;[next[i], next[j]] = [next[j], next[i]]
+      return { ...state, [action.piece]: next }
+    }
   }
+}
+
+/** Дизайн без скрытых принтов — то, что идёт в печать, мокап и ссылку. */
+export function visibleDesign(design: Design): Design {
+  const out = {} as Design
+  for (const id of PRINT_PIECE_IDS) out[id] = design[id].filter((it) => !it.hidden)
+  return out
+}
+
+export function hiddenCount(design: Design) {
+  return PRINT_PIECE_IDS.reduce((n, id) => n + design[id].filter((it) => it.hidden).length, 0)
 }
 
 /** Опорные точки детали: центральная линия (x) и верхняя опорная точка (y) — горловина, верх рукава или верх детали (капюшон). */

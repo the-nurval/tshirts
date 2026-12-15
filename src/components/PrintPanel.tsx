@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { fmt, useT } from '../i18n'
 import { pieceById, pieceReference, printOffsets, rotatedHalfSize, type PrintItem, type PrintPieceId } from '../editor/design'
 import { printQuality, type PrintQuality } from '../editor/quality'
+import { getImage } from '../editor/images'
 import { NumField, formatNum } from './NumField'
 import { usePieceName } from './PieceTabs'
 import { zoneById, zoneRect, zoneStatus, zonesForPiece } from '../editor/zones'
@@ -21,9 +22,14 @@ interface Props {
   inputId?: string
   /** В буфере обмена оказалась картинка — вставляем её, а не скопированный принт */
   onPasteImage?: () => void
+  /** Все принты детали — для списка слоёв */
+  items: PrintItem[]
+  selectedId: string | null
+  onSelect: (id: string) => void
+  onLayer: (id: string, action: 'up' | 'down' | 'hide') => void
 }
 
-export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, onPatch, fabricColor, inputId, onPasteImage }: Props) {
+export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, onPatch, fabricColor, inputId, onPasteImage, items, selectedId, onSelect, onLayer }: Props) {
   const t = useT()
   const pieceName = usePieceName()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -79,6 +85,7 @@ export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffe
         <span className="field-hint">{fmt(t.uploadHint, { piece: pieceName(piece) })} {t.pasteHint}</span>
         {error && <span className="field-error">{error}</span>}
       </div>
+      {items.length > 0 && <Layers items={items} selectedId={selectedId} onSelect={onSelect} onLayer={onLayer} />}
       {selected ? <PrintInfo key={selected.id} piece={piece} item={selected} onDelete={onDelete} onZone={onZone} onPatch={onPatch}>
           <EffectControls item={selected} fabricColor={fabricColor} onChange={onEffect} />
         </PrintInfo> : <p className="muted">{t.noSelection}</p>}
@@ -199,6 +206,77 @@ function PrintInfo({ piece, item, onDelete, onZone, onPatch, children }: {
         {t.deletePrint}
       </button>
     </>
+  )
+}
+
+/** Слои детали: сверху списка — верхний принт. Порядок меняется кнопками ↑↓ (удобно и пальцем). */
+function Layers({ items, selectedId, onSelect, onLayer }: {
+  items: PrintItem[]
+  selectedId: string | null
+  onSelect: (id: string) => void
+  onLayer: (id: string, action: 'up' | 'down' | 'hide') => void
+}) {
+  const t = useT()
+  const rows = [...items].reverse()
+  return (
+    <div className="field">
+      <span className="field-label">{t.layersTitle}</span>
+      <ul className="layers">
+        {rows.map((it, i) => {
+          const img = getImage(it.imageId)
+          const name = img?.name ?? t.layerUnnamed
+          return (
+            <li key={it.id} className={`layer${it.id === selectedId ? ' is-selected' : ''}${it.hidden ? ' is-hidden' : ''}`}>
+              <button
+                type="button"
+                className="layer-main"
+                aria-pressed={it.id === selectedId}
+                disabled={it.hidden}
+                onClick={() => onSelect(it.id)}
+              >
+                {img && <img className="layer-thumb" src={img.element.src} alt="" />}
+                <span className="layer-name" title={name}>{name}</span>
+              </button>
+              <button type="button" className="icon-button" aria-label={t.layerUp} title={t.layerUp} disabled={i === 0} onClick={() => onLayer(it.id, 'up')}>
+                <ArrowIcon up />
+              </button>
+              <button type="button" className="icon-button" aria-label={t.layerDown} title={t.layerDown} disabled={i === rows.length - 1} onClick={() => onLayer(it.id, 'down')}>
+                <ArrowIcon />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-pressed={!it.hidden}
+                aria-label={it.hidden ? t.layerShow : t.layerHide}
+                title={it.hidden ? t.layerShow : t.layerHide}
+                onClick={() => onLayer(it.id, 'hide')}
+              >
+                <EyeIcon off={it.hidden} />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {items.some((it) => it.hidden) && <span className="field-hint">{t.layerHiddenHint}</span>}
+    </div>
+  )
+}
+
+function ArrowIcon({ up }: { up?: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" style={up ? undefined : { transform: 'scaleY(-1)' }}>
+      <path d="M10 16V4M5 9l5-5 5 5" />
+    </svg>
+  )
+}
+
+function EyeIcon({ off }: { off?: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z" />
+      <circle cx="10" cy="10" r="2.5" />
+      {off && <path d="M3 17 17 3" />}
+    </svg>
   )
 }
 

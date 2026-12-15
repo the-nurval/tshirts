@@ -24,9 +24,11 @@ import { moveDesignToGarment, scaleDesign } from './editor/garmentSwitch'
 import {
   emptyDesign,
   hasPiece,
+  hiddenCount,
   newId,
   pieceById,
   pieceReference,
+  visibleDesign,
   type Design,
   type DesignAction,
   type PrintItem,
@@ -382,7 +384,7 @@ export function App() {
 
   const counts = Object.fromEntries(Object.entries(design).map(([k, v]) => [k, v.length])) as Record<PrintPieceId, number>
   const problems = Object.fromEntries(
-    Object.entries(design).map(([k, v]) => [k, v.some((it) => !isPrintOk(it))]),
+    Object.entries(design).map(([k, v]) => [k, v.some((it) => !it.hidden && !isPrintOk(it))]),
   ) as Record<PrintPieceId, boolean>
 
   const secondary: View = view === '3d' ? 'pattern' : '3d'
@@ -428,6 +430,17 @@ export function App() {
               piece={piece}
               selected={selected}
               onUpload={upload}
+              items={design[piece]}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onLayer={(id, action) => {
+                if (action === 'hide') {
+                  const it = design[piece].find((i) => i.id === id)
+                  if (!it) return
+                  dispatch({ type: 'update', piece, id, patch: { hidden: !it.hidden } })
+                  if (!it.hidden && selectedId === id) setSelectedId(null)
+                } else dispatch({ type: 'move', piece, id, by: action === 'up' ? 1 : -1 })
+              }}
               onPasteImage={cancelPendingPaste}
               onDelete={deleteSelected}
               onZone={moveToZone}
@@ -437,7 +450,7 @@ export function App() {
               inputId={UPLOAD_INPUT_ID}
             />
           )}
-          {step === 'order' && <ExportPanel key={orderKey} design={design} fabricColor={fabricColor} garmentId={garmentId} />}
+          {step === 'order' && <ExportPanel key={orderKey} design={visibleDesign(design)} hiddenCount={hiddenCount(design)} fabricColor={fabricColor} garmentId={garmentId} />}
         </div>
         <div className="panel-nav">
           {step === 'print' && (

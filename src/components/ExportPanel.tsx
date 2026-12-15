@@ -15,7 +15,7 @@ import { cloudEnabled } from '../config/cloud'
 import { shareDesign } from '../editor/share'
 
 
-export function ExportPanel({ design, fabricColor, garmentId }: { design: Design; fabricColor: string; garmentId: string }) {
+export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { design: Design; hiddenCount: number; fabricColor: string; garmentId: string }) {
   const t = useT()
   const pieceName = usePieceName()
   const [busy, setBusy] = useState<string | null>(null)
@@ -253,6 +253,7 @@ export function ExportPanel({ design, fabricColor, garmentId }: { design: Design
             {hasProblems && <span className="field-error">{t.exportZoneWarning}</span>}
           </>
         )}
+        {hiddenCount > 0 && <span className="field-error">{fmt(t.exportHiddenWarning, { n: hiddenCount })}</span>}
       </div>
       <div className="field">
         <button type="button" className="button" disabled={busy !== null} onClick={exportMockup}>

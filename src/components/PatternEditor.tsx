@@ -305,8 +305,13 @@ export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId
         obj.setCoords()
       }
       const color = isPrintOk(it) ? ACCENT : DANGER
-      obj.set({ borderColor: color, cornerStrokeColor: color })
+      obj.set({ borderColor: color, cornerStrokeColor: color, visible: !it.hidden, evented: !it.hidden, selectable: !it.hidden })
     }
+    // Порядок слоёв: последний в списке — сверху
+    const objs = canvas.getObjects()
+    const order = items.map((it) => existing.get(it.id)).filter((o): o is FabricImage => !!o)
+    const pos = order.map((o) => objs.indexOf(o))
+    if (pos.some((p, i) => i > 0 && p < pos[i - 1])) order.forEach((o) => canvas.bringObjectToFront(o))
     canvas.requestRenderAll()
   }, [items, piece, garmentId])
 

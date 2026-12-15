@@ -83,7 +83,7 @@ export function PrintDrag3D({ design, handlers }: { design: Design; handlers: Pr
       if (!at) return null
       const list = latest.current.design[at.piece]
       // Сверху — последний в списке
-      for (let i = list.length - 1; i >= 0; i--) if (hitsPrint(list[i], at.x, at.y)) return { ...at, item: list[i] }
+      for (let i = list.length - 1; i >= 0; i--) if (!list[i].hidden && hitsPrint(list[i], at.x, at.y)) return { ...at, item: list[i] }
       return null
     }
 

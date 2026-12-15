@@ -1133,3 +1133,73 @@ h2 {
     height: 40px;
   }
 }
+
+/* ---------- Слои */
+.layers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.layer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--control-radius) + var(--space-1));
+}
+.layer.is-selected {
+  border-color: var(--text);
+}
+.layer-main {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+  border: none;
+  border-radius: var(--control-radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+.layer-main:disabled {
+  cursor: default;
+}
+.layer.is-hidden .layer-main {
+  color: var(--text-muted);
+}
+.layer.is-hidden .layer-thumb {
+  opacity: 0.4;
+}
+.layer-thumb {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 4px;
+  background: var(--bg);
+}
+.layer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .layer-main {
+    height: 40px;
+  }
+  .layer .icon-button {
+    width: 40px;
+    height: 40px;
+  }
+}
