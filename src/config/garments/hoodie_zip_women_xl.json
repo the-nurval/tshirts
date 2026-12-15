@@ -11773,6 +11773,37 @@
         0,
         0
       ]
+    },
+    {
+      "id": "zip_pull",
+      "name": "Бегунок молнии",
+      "material": "zip_pull",
+      "printable": false,
+      "widthMm": 10,
+      "heightMm": 10,
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "landmarks": {},
+      "patternOrigin": [
+        0,
+        0
+      ]
     }
   ]
 }

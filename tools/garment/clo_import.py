@@ -55,6 +55,10 @@ HOODIE_OVERSIZE_MAP = {"front": [30], "back": [36], "sleeve_left": [0], "sleeve_
                        "hood_lining": [21, 27], "lining": [42, 45, 18, 24]}
 # женская на молнии («Parte_4_Materiais», id hoodie_zip_women_*): сетка крупная; капюшон из двух частей,
 # рибана низа из трёх (спинка и две полочки)
+# у неё же бегунок и ограничители молнии — отдельные сетки MatShape_* (zip_pull); ткань смята мелкими заломами —
+# сглаживаем (SMOOTH_ITERS, края деталей не двигаются, чтобы швы не разошлись)
+HOODIE_ZIP_WOMEN_TRIMS = "MatShape_"
+SMOOTH_ITERS = 12
 HOODIE_ZIP_WOMEN_MAP = {"front": [26, 21], "back": [4], "sleeve_left": [0], "sleeve_right": [2], "cuff_left": [6],
                         "cuff_right": [9], "hem_rib": [12, 23, 28], "hood_left": [15], "hood_right": [18],
                         "zip": [31, 34]}
@@ -63,10 +67,10 @@ NAMES = {"front": "Перед", "back": "Спинка", "sleeve_left": "Рука
          "hood_left": "Капюшон левый", "hood_right": "Капюшон правый", "hood_center": "Средник капюшона",
          "hood_band": "Обтачка капюшона", "hood_lining": "Подкладка капюшона", "side_left": "Бочок левый",
          "side_right": "Бочок правый", "pocket": "Карман", "cord": "Шнурок", "zip": "Молния",
-         "handle": "Ручки", "lining": "Подкладка"}
+         "handle": "Ручки", "lining": "Подкладка", "zip_pull": "Бегунок молнии"}
 PRINTABLE = {"front", "back", "sleeve_left", "sleeve_right", "hood_left", "hood_right"}
 # детали без опорных точек и контура для редактора — только для 3D
-RENDER_ONLY = {"lining", "handle", "hood_center", "hood_band", "hood_lining", "side_left", "side_right", "pocket", "cord", "zip"}
+RENDER_ONLY = {"zip_pull", "lining", "handle", "hood_center", "hood_band", "hood_lining", "side_left", "side_right", "pocket", "cord", "zip"}
 REF_CHEST_HALF = 600.0  # образец — размер M
 
 
@@ -107,6 +111,71 @@ def read_gltf(path: Path):
         base += len(pos)
     F = np.concatenate(F)
     return np.concatenate(V), np.concatenate(VT), F, F.copy(), np.concatenate(blk)
+
+
+def read_trims(path: Path, prefix: str):
+    """Фурнитура из glTF CLO: сетки с именем на prefix, в координатах модели (с преобразованиями узлов)."""
+    g = json.loads(path.read_text(encoding="utf-8"))
+    raw = (path.parent / g["buffers"][0]["uri"]).read_bytes()
+
+    def acc(i):
+        a = g["accessors"][i]
+        bv = g["bufferViews"][a["bufferView"]]
+        n = {"SCALAR": 1, "VEC3": 3}[a["type"]]
+        dt = {5126: np.float32, 5125: np.uint32, 5123: np.uint16}[a["componentType"]]
+        off = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+        return np.frombuffer(raw, dt, a["count"] * n, off).reshape(a["count"], n).astype(float)
+
+    def local(n):
+        if "matrix" in n:
+            return np.array(n["matrix"]).reshape(4, 4).T
+        x, y, z, w = n.get("rotation", [0, 0, 0, 1])
+        R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                      [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                      [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+        M = np.eye(4)
+        M[:3, :3] = R * n.get("scale", [1, 1, 1])
+        M[:3, 3] = n.get("translation", [0, 0, 0])
+        return M
+
+    parent = {c: i for i, n in enumerate(g["nodes"]) for c in n.get("children", [])}
+    V, F, base = [], [], 0
+    for i, n in enumerate(g["nodes"]):
+        if "mesh" not in n or not g["meshes"][n["mesh"]].get("name", "").startswith(prefix):
+            continue
+        M, j = local(n), i
+        while j in parent:
+            j = parent[j]
+            M = local(g["nodes"][j]) @ M
+        for pr in g["meshes"][n["mesh"]]["primitives"]:
+            P = acc(pr["attributes"]["POSITION"])
+            V.append(P @ M[:3, :3].T + M[:3, 3])
+            F.append(acc(pr["indices"]).astype(np.int64).reshape(-1, 3) + base)
+            base += len(P)
+    return (np.concatenate(V), np.concatenate(F)) if V else (None, None)
+
+
+def smooth(P, faces, iters):
+    """Сглаживание Таубина (без усадки); граничные вершины детали не двигаются."""
+    from collections import Counter
+    n = len(P)
+    e = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+    cnt = Counter(map(tuple, np.sort(e, 1).tolist()))
+    border = np.zeros(n, bool)
+    for (a, b), c in cnt.items():
+        if c == 1:
+            border[a] = border[b] = True
+    und = np.unique(np.sort(e, 1), axis=0)
+    deg = np.bincount(und.ravel(), minlength=n).astype(float)
+    free = ~border & (deg > 0)
+    for _ in range(iters):
+        for lam in (0.5, -0.53):
+            acc = np.zeros_like(P)
+            np.add.at(acc, und[:, 0], P[und[:, 1]])
+            np.add.at(acc, und[:, 1], P[und[:, 0]])
+            avg = acc / np.maximum(deg, 1)[:, None]
+            P[free] += lam * (avg[free] - P[free])
+    return P
 
 
 def read_obj(path: Path):
@@ -305,6 +374,8 @@ def main():
         uniq, inv = np.unique(pairs, axis=0, return_inverse=True)
         faces = inv.reshape(-1, 3)
         P = to_blender(V[uniq[:, 0]])
+        if product == "hoodie_zip" and kind == "women":
+            P = smooth(P, faces, SMOOTH_ITERS)
         UV = VT[uniq[:, 1]].copy()
         # каждая часть детали (у горловины их две) раскладывается в свой участок выкройки по ширине
         parts = []
@@ -368,6 +439,23 @@ def main():
                        "outline": [[round(float(x), 1), round(float(y), 1)] for x, y in outline],
                        "landmarks": lm, "patternOrigin": [0, 0]})
         print(f"{pid}: {W:.0f}×{H:.0f} мм, {len(P)} вершин, {len(faces)} треугольников")
+
+    if product == "hoodie_zip" and kind == "women":
+        tv, tf = read_trims(obj, HOODIE_ZIP_WOMEN_TRIMS)
+        if tv is not None:
+            me = bpy.data.meshes.new("zip_pull")
+            me.from_pydata(to_blender(tv).tolist(), [], tf.tolist())
+            for poly in me.polygons:
+                poly.use_smooth = True
+            me.update()
+            mat = bpy.data.materials.new("zip_pull")
+            mat.use_nodes = True
+            me.materials.append(mat)
+            scene.collection.objects.link(bpy.data.objects.new("zip_pull", me))
+            pieces.append({"id": "zip_pull", "name": NAMES["zip_pull"], "material": "zip_pull", "printable": False,
+                           "widthMm": 10, "heightMm": 10, "outline": [[0, 0], [10, 0], [10, 10], [0, 10]],
+                           "landmarks": {}, "patternOrigin": [0, 0]})
+            print(f"zip_pull: {len(tv)} вершин")
 
     pc = {p["id"]: p for p in pieces}
     if product == "bag":

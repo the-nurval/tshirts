@@ -5,7 +5,7 @@ export type PieceId =
   | 'front' | 'back' | 'sleeve_left' | 'sleeve_right' | 'hood_left' | 'hood_right'
   | 'neck' | 'hem_rib' | 'cuff_left' | 'cuff_right'
   // толстовки — только для 3D
-  | 'hood_center' | 'hood_band' | 'hood_lining' | 'side_left' | 'side_right' | 'pocket' | 'cord' | 'zip' | 'lining'
+  | 'hood_center' | 'hood_band' | 'hood_lining' | 'side_left' | 'side_right' | 'pocket' | 'cord' | 'zip' | 'zip_pull' | 'lining'
   // шоппер
   | 'handle'
 /** unisex — изделия без мужского и женского кроя (шоппер) */

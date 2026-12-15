@@ -64,16 +64,39 @@ function makeFabricMaterial(name: string): THREE.MeshPhysicalMaterial {
   return mat
 }
 
+/** Молния (тесьма с зубцами) и её бегунок — не цвета ткани, иначе молнию не видно. */
+const ZIP_COLOR = '#2b2b2b'
+function makeZipMaterial(name: string) {
+  const mat = new THREE.MeshStandardMaterial({
+    name,
+    color: ZIP_COLOR,
+    roughness: name === 'zip_pull' ? 0.35 : 0.8,
+    metalness: name === 'zip_pull' ? 0.6 : 0,
+    side: THREE.DoubleSide,
+  })
+  // качается вместе с тканью
+  mat.onBeforeCompile = injectSway
+  return mat
+}
+
 function Tshirt({ color, url }: { color: string; url: string }) {
   const gltf = useGLTF(url)
 
-  const { scene, materials, offsetY } = useMemo(() => {
+  const { scene, materials, zipMaterials, offsetY } = useMemo(() => {
     const root = gltf.scene.clone(true)
     const mats: THREE.MeshPhysicalMaterial[] = []
+    const zipMats: THREE.Material[] = []
     root.traverse((obj) => {
       const mesh = obj as THREE.Mesh
       if (!mesh.isMesh) return
       const name = (mesh.material as THREE.Material).name
+      if (name === 'zip' || name === 'zip_pull') {
+        const zip = makeZipMaterial(name)
+        mesh.material = zip
+        mesh.castShadow = true
+        zipMats.push(zip)
+        return
+      }
       const mat = makeFabricMaterial(name)
       mesh.material = mat
       // Тень должна деформироваться вместе с тканью.
@@ -85,7 +108,7 @@ function Tshirt({ color, url }: { color: string; url: string }) {
       mats.push(mat)
     })
     const box = new THREE.Box3().setFromObject(root)
-    return { scene: root, materials: mats, offsetY: HEM_Y - box.min.y }
+    return { scene: root, materials: mats, zipMaterials: zipMats, offsetY: HEM_Y - box.min.y }
   }, [gltf])
 
   useEffect(() => {
@@ -96,12 +119,14 @@ function Tshirt({ color, url }: { color: string; url: string }) {
   }, [color, materials])
 
   useEffect(
-    () => () =>
+    () => () => {
       materials.forEach((m) => {
         m.normalMap?.dispose()
         m.dispose()
-      }),
-    [materials],
+      })
+      zipMaterials.forEach((m) => m.dispose())
+    },
+    [materials, zipMaterials],
   )
 
   return <primitive object={scene} name="tshirt" position={[0, offsetY, 0]} />
