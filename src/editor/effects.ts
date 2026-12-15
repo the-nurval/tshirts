@@ -1,4 +1,5 @@
-import type { PrintImage } from './images'
+import { drawCropped, type PrintImage } from './images'
+import type { Crop } from './design'
 
 /**
  * Эффекты «мягкого» DTF: сплошная заливка разбивается на точки или выбивается текстурой,
@@ -54,6 +55,7 @@ export function renderWithEffect(
   effect: PrintEffect,
   ppm: number,
   region = { x: 0, y: 0, w: widthMm, h: heightMm },
+  crop?: Crop,
 ): HTMLCanvasElement {
   const wPx = Math.max(1, Math.round(region.w * ppm))
   const hPx = Math.max(1, Math.round(region.h * ppm))
@@ -64,7 +66,7 @@ export function renderWithEffect(
   if (!ctx || canvas.width !== wPx || canvas.height !== hPx) return canvas
   ctx.imageSmoothingQuality = 'high'
   ctx.setTransform(ppm, 0, 0, ppm, -region.x * ppm, -region.y * ppm)
-  ctx.drawImage(img.element, 0, 0, widthMm, heightMm)
+  drawCropped(ctx, img, crop, 0, 0, widthMm, heightMm)
   ctx.setTransform(1, 0, 0, 1, 0, 0)
 
   const data = ctx.getImageData(0, 0, wPx, hPx)
@@ -165,15 +167,15 @@ function makeNoise(seed: number) {
 const cache = new Map<string, HTMLCanvasElement>()
 const CACHE_LIMIT = 16
 
-export function effectKey(imageId: string, widthMm: number, heightMm: number, effect: PrintEffect, ppm: number) {
-  return `${imageId}|${widthMm.toFixed(2)}|${heightMm.toFixed(2)}|${ppm.toFixed(3)}|${JSON.stringify(effect)}`
+export function effectKey(imageId: string, widthMm: number, heightMm: number, effect: PrintEffect, ppm: number, crop?: Crop) {
+  return `${imageId}|${widthMm.toFixed(2)}|${heightMm.toFixed(2)}|${ppm.toFixed(3)}|${JSON.stringify(effect)}|${JSON.stringify(crop ?? null)}`
 }
 
-export function cachedEffect(img: PrintImage, widthMm: number, heightMm: number, effect: PrintEffect, ppm: number) {
-  const key = effectKey(img.id, widthMm, heightMm, effect, ppm)
+export function cachedEffect(img: PrintImage, widthMm: number, heightMm: number, effect: PrintEffect, ppm: number, crop?: Crop) {
+  const key = effectKey(img.id, widthMm, heightMm, effect, ppm, crop)
   let c = cache.get(key)
   if (!c) {
-    c = renderWithEffect(img, widthMm, heightMm, effect, ppm)
+    c = renderWithEffect(img, widthMm, heightMm, effect, ppm, undefined, crop)
     cache.set(key, c)
     if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!)
   } else {

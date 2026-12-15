@@ -29,6 +29,7 @@ import {
   pieceById,
   pieceReference,
   visibleDesign,
+  type Crop,
   type Design,
   type DesignAction,
   type PrintItem,
@@ -246,6 +247,29 @@ export function App() {
     dispatch({ type: 'update', piece, id: selected.id, patch: { ...patch, zoneId: pickZone(piece, next) } }, { coalesce })
   }
 
+  /**
+   * Новая обрезка: масштаб картинки (мм на пиксель) не меняется, видимая часть остаётся на том же месте
+   * на изделии — меняются только размер и центр принта.
+   */
+  const applyCrop = (crop: Crop | null) => {
+    if (!selected) return
+    const full = { x: 0, y: 0, w: 1, h: 1 }
+    const c0 = selected.crop ?? full
+    const c1 = crop ?? full
+    const sx = selected.widthMm / c0.w
+    const sy = selected.heightMm / c0.h
+    const lx = (c1.x + c1.w / 2 - (c0.x + c0.w / 2)) * sx * (selected.flipX ? -1 : 1)
+    const ly = (c1.y + c1.h / 2 - (c0.y + c0.h / 2)) * sy
+    const a = (selected.angle * Math.PI) / 180
+    patchSelected({
+      crop: crop ?? undefined,
+      widthMm: c1.w * sx,
+      heightMm: c1.h * sy,
+      cx: selected.cx + lx * Math.cos(a) - ly * Math.sin(a),
+      cy: selected.cy + lx * Math.sin(a) + ly * Math.cos(a),
+    })
+  }
+
   const setEffect = (effect: PrintEffect | null) => {
     // Движение ползунка — один шаг отмены
     if (selected) dispatch({ type: 'update', piece, id: selected.id, patch: { effect } }, { coalesce: `effect:${selected.id}` })
@@ -446,6 +470,7 @@ export function App() {
               onZone={moveToZone}
               onEffect={setEffect}
               onPatch={patchSelected}
+              onCrop={applyCrop}
               fabricColor={fabricColor}
               inputId={UPLOAD_INPUT_ID}
             />

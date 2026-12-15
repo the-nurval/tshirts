@@ -40,7 +40,10 @@ export function printQuality(item: PrintItem): PrintQuality | null {
   const img = getImage(item.imageId)
   if (!img) return null
   if (img.kind === 'svg') return { kind: 'vector' }
-  const dpi = dpiAt(img.widthPx, img.heightPx, item.widthMm, item.heightMm)
+  // Обрезанная картинка — меньше пикселей на тот же размер
+  const pxW = img.widthPx * (item.crop?.w ?? 1)
+  const pxH = img.heightPx * (item.crop?.h ?? 1)
+  const dpi = dpiAt(pxW, pxH, item.widthMm, item.heightMm)
   const need = requiredDpi(Math.max(item.widthMm, item.heightMm))
   const level: QualityLevel = dpi >= need ? 'good' : dpi >= need * POOR_RATIO ? 'ok' : 'poor'
   // Ищем множитель размера k, при котором dpi ровно равен нужному (dpi падает с ростом k, порог растёт — решение одно).
@@ -50,7 +53,7 @@ export function printQuality(item: PrintItem): PrintQuality | null {
     const k = Math.sqrt(lo * hi)
     const w = item.widthMm * k
     const h = item.heightMm * k
-    if (dpiAt(img.widthPx, img.heightPx, w, h) >= requiredDpi(Math.max(w, h))) lo = k
+    if (dpiAt(pxW, pxH, w, h) >= requiredDpi(Math.max(w, h))) lo = k
     else hi = k
   }
   return { kind: 'raster', dpi, level, maxGoodWidthMm: item.widthMm * lo, maxGoodHeightMm: item.heightMm * lo }

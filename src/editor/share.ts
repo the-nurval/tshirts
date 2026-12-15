@@ -6,7 +6,7 @@
  * Номер заказа в облако не отправляем: по ссылке его видел бы любой.
  */
 import { CLOUD, cloudEnabled } from '../config/cloud'
-import { PRINT_PIECE_IDS, type Design, type PrintItem } from './design'
+import { PRINT_PIECE_IDS, type Crop, type Design, type PrintItem } from './design'
 import { EFFECT_DEFAULTS, type PrintEffect } from './effects'
 import { getImage, loadPrintImage } from './images'
 
@@ -123,6 +123,7 @@ export async function loadSharedDesign(id: string): Promise<SharedDesign> {
       effect: cleanEffect(it.effect),
       ...(it.flipX === true ? { flipX: true } : {}),
       ...(it.hidden === true ? { hidden: true } : {}),
+      ...(cleanCrop(it.crop) ? { crop: cleanCrop(it.crop)! } : {}),
     }))
   }
   for (const [imageId, meta] of Object.entries(data.images ?? {})) {
@@ -148,6 +149,15 @@ function isPrintItem(v: unknown): v is PrintItem {
     num(it.cx) && num(it.cy) && num(it.widthMm) && num(it.heightMm) && num(it.angle) &&
     it.widthMm > 0 && it.heightMm > 0
   )
+}
+
+/** Обрезка из файла: четыре числа в пределах картинки, иначе — без обрезки. */
+function cleanCrop(v: unknown): Crop | null {
+  const c = v as Crop | null
+  if (!c || typeof c !== 'object') return null
+  const ok = [c.x, c.y, c.w, c.h].every((n) => typeof n === 'number' && Number.isFinite(n))
+  if (!ok || c.x < 0 || c.y < 0 || c.w <= 0 || c.h <= 0 || c.x + c.w > 1.0001 || c.y + c.h > 1.0001) return null
+  return { x: c.x, y: c.y, w: c.w, h: c.h }
 }
 
 /** Эффект из файла: только известный режим и числа, остальное — по умолчанию. */

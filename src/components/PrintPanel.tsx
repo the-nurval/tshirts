@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { fmt, useT } from '../i18n'
-import { pieceById, pieceReference, printOffsets, rotatedHalfSize, type PrintItem, type PrintPieceId } from '../editor/design'
+import { pieceById, pieceReference, printOffsets, rotatedHalfSize, type Crop, type PrintItem, type PrintPieceId } from '../editor/design'
 import { printQuality, type PrintQuality } from '../editor/quality'
 import { getImage } from '../editor/images'
+import { CropDialog } from './CropDialog'
 import { NumField, formatNum } from './NumField'
 import { usePieceName } from './PieceTabs'
 import { zoneById, zoneRect, zoneStatus, zonesForPiece } from '../editor/zones'
@@ -27,9 +28,10 @@ interface Props {
   selectedId: string | null
   onSelect: (id: string) => void
   onLayer: (id: string, action: 'up' | 'down' | 'hide') => void
+  onCrop: (crop: Crop | null) => void
 }
 
-export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, onPatch, fabricColor, inputId, onPasteImage, items, selectedId, onSelect, onLayer }: Props) {
+export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, onPatch, fabricColor, inputId, onPasteImage, items, selectedId, onSelect, onLayer, onCrop }: Props) {
   const t = useT()
   const pieceName = usePieceName()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -86,14 +88,15 @@ export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffe
         {error && <span className="field-error">{error}</span>}
       </div>
       {items.length > 0 && <Layers items={items} selectedId={selectedId} onSelect={onSelect} onLayer={onLayer} />}
-      {selected ? <PrintInfo key={selected.id} piece={piece} item={selected} onDelete={onDelete} onZone={onZone} onPatch={onPatch}>
+      {selected ? <PrintInfo key={selected.id} piece={piece} item={selected} onDelete={onDelete} onZone={onZone} onPatch={onPatch} onCrop={onCrop}>
           <EffectControls item={selected} fabricColor={fabricColor} onChange={onEffect} />
         </PrintInfo> : <p className="muted">{t.noSelection}</p>}
     </section>
   )
 }
 
-function PrintInfo({ piece, item, onDelete, onZone, onPatch, children }: {
+function PrintInfo({ piece, item, onDelete, onZone, onPatch, onCrop, children }: {
+  onCrop: (crop: Crop | null) => void
   children?: ReactNode
   piece: PrintPieceId
   item: PrintItem
@@ -103,6 +106,8 @@ function PrintInfo({ piece, item, onDelete, onZone, onPatch, children }: {
 }) {
   const t = useT()
   const [locked, setLocked] = useState(true)
+  const [cropping, setCropping] = useState(false)
+  const img = getImage(item.imageId)
   const status = zoneStatus(item)
   const ref = pieceReference(pieceById(piece))
   const off = printOffsets(pieceById(piece), item)
@@ -171,7 +176,11 @@ function PrintInfo({ piece, item, onDelete, onZone, onPatch, children }: {
         <button type="button" className="button" aria-pressed={!!item.flipX} onClick={() => onPatch({ flipX: !item.flipX })}>
           <MirrorIcon /> {t.mirror}
         </button>
+        <button type="button" className="button" aria-pressed={!!item.crop} disabled={!img} onClick={() => setCropping(true)}>
+          <CropIcon /> {t.crop}
+        </button>
       </div>
+      {cropping && img && <CropDialog img={img} crop={item.crop} onApply={onCrop} onClose={() => setCropping(false)} />}
       {quality && <QualityRow q={quality} onFit={(w, h) => resize(w, h)} />}
       <div className="field">
         <span className="field-label">{t.zoneSection}</span>
@@ -358,6 +367,15 @@ function RotateIcon({ right }: { right?: boolean }) {
     <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" style={right ? { transform: 'scaleX(-1)' } : undefined}>
       <path d="M4.5 9.5a6 6 0 1 1 1.8 4.6" />
       <path d="M4 5v4.5h4.5" />
+    </svg>
+  )
+}
+
+function CropIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 2v12h12" />
+      <path d="M2 6h12v12" />
     </svg>
   )
 }

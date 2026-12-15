@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Canvas, Circle, FabricImage, Line, Polygon, type FabricObject, type TPointerEventInfo } from 'fabric'
 import { pieceById, pieceReference, rotatedHalfSize, type DesignAction, type PrintItem, type PrintPieceId } from '../editor/design'
-import { getImage } from '../editor/images'
+import { cropPx, getImage } from '../editor/images'
 import { cachedEffect } from '../editor/effects'
 import { isPrintOk, pickZone, zoneById, zoneOverflowMm, zoneRect, zonesForPiece, type PrintZone } from '../editor/zones'
 
@@ -285,10 +285,19 @@ export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId
       const wantEl: HTMLImageElement | HTMLCanvasElement = it.effect
         ? (scalingRef.current && obj.getElement() !== img.element
             ? (obj.getElement() as HTMLCanvasElement)
-            : cachedEffect(img, it.widthMm, it.heightMm, it.effect, Math.min(4, 1536 / Math.max(it.widthMm, it.heightMm))))
+            : cachedEffect(img, it.widthMm, it.heightMm, it.effect, Math.min(4, 1536 / Math.max(it.widthMm, it.heightMm)), it.crop))
         : img.element
-      if (obj.getElement() !== wantEl) {
-        obj.setElement(wantEl)
+      if (obj.getElement() !== wantEl) obj.setElement(wantEl)
+      // Обрезка: у картинки — участок по crop, у растрированного эффекта (он уже обрезан) — весь холст
+      const part =
+        wantEl === img.element
+          ? (() => {
+              const c = cropPx(img, it.crop)
+              return { cropX: c.sx, cropY: c.sy, width: c.sw, height: c.sh }
+            })()
+          : { cropX: 0, cropY: 0, width: wantEl.width, height: wantEl.height }
+      if (obj.cropX !== part.cropX || obj.cropY !== part.cropY || obj.width !== part.width || obj.height !== part.height) {
+        obj.set(part)
         obj.set({ scaleX: it.widthMm / obj.width, scaleY: it.heightMm / obj.height })
         obj.setCoords()
       }

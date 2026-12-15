@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { PRINT_PIECE_IDS, hasPiece, pieceById, type Design, type PrintItem, type PrintPieceId } from './design'
-import { getImage } from './images'
+import { drawCropped, getImage } from './images'
 import { cachedEffect, renderWithEffect } from './effects'
 import { zoneOverflowMm, zoneRect, zonesForPiece } from './zones'
 
@@ -77,11 +77,13 @@ export function drawPrints(
     ctx.translate(it.cx, it.cy)
     ctx.rotate((it.angle * Math.PI) / 180)
     if (it.flipX) ctx.scale(-1, 1)
-    const src = !it.effect
-      ? img.element
-      : forExport
-        ? renderWithEffect(img, it.widthMm, it.heightMm, it.effect, ppm)
-        : cachedEffect(img, it.widthMm, it.heightMm, it.effect, ppm)
+    if (!it.effect) {
+      drawCropped(ctx, img, it.crop, -it.widthMm / 2, -it.heightMm / 2, it.widthMm, it.heightMm)
+      continue
+    }
+    const src = forExport
+      ? renderWithEffect(img, it.widthMm, it.heightMm, it.effect, ppm, undefined, it.crop)
+      : cachedEffect(img, it.widthMm, it.heightMm, it.effect, ppm, it.crop)
     ctx.drawImage(src, -it.widthMm / 2, -it.heightMm / 2, it.widthMm, it.heightMm)
     if (forExport && src instanceof HTMLCanvasElement) src.width = src.height = 0
   }

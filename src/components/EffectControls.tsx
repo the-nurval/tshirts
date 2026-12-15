@@ -138,7 +138,7 @@ function Loupe({ item, effect, fabricColor }: { item: PrintItem; effect: PrintEf
       canvas.width = canvas.height = side
       const ppm = side / regionMm
       const region = { x: (item.widthMm - regionMm) / 2, y: (item.heightMm - regionMm) / 2, w: regionMm, h: regionMm }
-      const part = renderWithEffect(img, item.widthMm, item.heightMm, effect, ppm, region)
+      const part = renderWithEffect(img, item.widthMm, item.heightMm, effect, ppm, region, item.crop)
       const ctx = canvas.getContext('2d')!
       ctx.fillStyle = fabricColor
       ctx.fillRect(0, 0, side, side)
@@ -149,7 +149,7 @@ function Loupe({ item, effect, fabricColor }: { item: PrintItem; effect: PrintEf
       ctx.drawImage(part, 0, 0, side, side)
     })
     return () => cancelAnimationFrame(id)
-  }, [item.imageId, item.widthMm, item.heightMm, item.flipX, effect, fabricColor, regionMm])
+  }, [item.imageId, item.widthMm, item.heightMm, item.flipX, item.crop, effect, fabricColor, regionMm])
   return (
     <figure className="loupe">
       <canvas ref={ref} className="loupe-canvas" />

@@ -17,10 +17,19 @@ export interface PrintItem {
   flipX?: boolean
   /** Скрыт в слоях: не виден и не идёт в печать. */
   hidden?: boolean
+  /** Обрезка: видимая часть картинки в долях её размера (0…1). Нет — картинка целиком. */
+  crop?: Crop
   /** Зона печати, к которой привязан принт (null — вне зон). */
   zoneId: string | null
   /** Растр или потёртость (null — сплошная заливка). */
   effect: PrintEffect | null
+}
+
+export interface Crop {
+  x: number
+  y: number
+  w: number
+  h: number
 }
 
 export type PrintPieceId = Extract<PieceId, 'front' | 'back' | 'sleeve_left' | 'sleeve_right' | 'hood_left' | 'hood_right'>

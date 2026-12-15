@@ -17,10 +17,36 @@ export interface PrintImage {
   file: File
 }
 
+import type { Crop } from './design'
+
 const images = new Map<string, PrintImage>()
 
 export function getImage(id: string) {
   return images.get(id)
+}
+
+/** Участок картинки в пикселях по обрезке (без обрезки — вся картинка). */
+export function cropPx(img: PrintImage, crop?: Crop | null) {
+  const c = crop ?? { x: 0, y: 0, w: 1, h: 1 }
+  return { sx: c.x * img.widthPx, sy: c.y * img.heightPx, sw: c.w * img.widthPx, sh: c.h * img.heightPx }
+}
+
+/** Рисует картинку с учётом обрезки в прямоугольник (dx, dy, dw, dh). */
+export function drawCropped(
+  ctx: CanvasRenderingContext2D,
+  img: PrintImage,
+  crop: Crop | null | undefined,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+) {
+  if (!crop) {
+    ctx.drawImage(img.element, dx, dy, dw, dh)
+    return
+  }
+  const { sx, sy, sw, sh } = cropPx(img, crop)
+  ctx.drawImage(img.element, sx, sy, sw, sh, dx, dy, dw, dh)
 }
 
 /** Плотность, с которой считаем PNG при загрузке (типичная для DTF). */
