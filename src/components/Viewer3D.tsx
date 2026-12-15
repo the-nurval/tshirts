@@ -10,12 +10,13 @@ import {
 } from '@react-three/drei'
 import * as THREE from 'three'
 import { DEFAULT_GARMENT_ID, activeGarment, modelUrl } from '../config/garment'
+import { hasPiece } from '../editor/design'
 import { knitNormalFor } from './fabricNormal'
 import { useT } from '../i18n'
 import { ClothSway, injectSway } from './clothSway'
 import { printTexture, redrawTexturesNow, setHoverOnTextures, setZonesOnTextures } from '../editor/printTextures'
 import { mockup } from '../editor/mockup'
-import type { Design } from '../editor/design'
+import { type Design } from '../editor/design'
 import { PrintDrag3D, type PrintDragHandlers, type PrintHover } from './PrintDrag3D'
 import { usePieceName } from './PieceTabs'
 
@@ -154,6 +155,75 @@ function LightFollow() {
   return null
 }
 
+/** На какой стороне (знак x относительно центра) лежит деталь — например, левый рукав. */
+function sideOf(tshirt: THREE.Object3D, centre: THREE.Vector3, id: string) {
+  let sign = id === 'sleeve_left' ? 1 : -1
+  tshirt.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (m.isMesh && (m.material as THREE.Material).name === id) {
+      sign = Math.sign(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).x - centre.x) || sign
+    }
+  })
+  return sign
+}
+
+export type CameraView = 'front' | 'back' | 'left' | 'right'
+/** Запрос на поворот камеры; n меняется при каждом нажатии, чтобы повтор той же кнопки тоже срабатывал. */
+type ViewRequest = { view: CameraView; n: number }
+
+/**
+ * Плавный поворот камеры к ракурсу: камера обходит изделие по кругу на прежнем расстоянии
+ * и возвращается на обычную высоту взгляда. Если человек сам потянет 3D — поворот прекращается.
+ */
+function CameraViews({ request }: { request: ViewRequest | null }) {
+  const scene = useThree((s) => s.scene)
+  const controls = useThree((s) => s.controls) as unknown as
+    | (THREE.EventDispatcher<{ start: object }> & { target: THREE.Vector3; update: () => void })
+    | null
+  const goal = useRef<{ azimuth: number; polar: number } | null>(null)
+  useEffect(() => {
+    if (!controls) return
+    const stop = () => (goal.current = null)
+    controls.addEventListener('start', stop)
+    return () => controls.removeEventListener('start', stop)
+  }, [controls])
+  useEffect(() => {
+    if (!request) return
+    const tshirt = scene.getObjectByName('tshirt')
+    let azimuth = 0
+    if (request.view === 'back') azimuth = Math.PI
+    else if (request.view !== 'front' && tshirt) {
+      const centre = new THREE.Box3().setFromObject(tshirt).getCenter(new THREE.Vector3())
+      azimuth = (sideOf(tshirt, centre, request.view === 'left' ? 'sleeve_left' : 'sleeve_right') * Math.PI) / 2
+    }
+    // Высота взгляда — как у камеры при открытии
+    goal.current = { azimuth, polar: Math.atan2(2.4, 0.1) }
+  }, [request, scene])
+  useFrame((state, delta) => {
+    const g = goal.current
+    if (!g || !controls) return
+    const off = state.camera.position.clone().sub(controls.target)
+    const sph = new THREE.Spherical().setFromVector3(off)
+    // Кратчайший путь по кругу
+    let dA = g.azimuth - sph.theta
+    dA = Math.atan2(Math.sin(dA), Math.cos(dA))
+    const dP = g.polar - sph.phi
+    const k = 1 - Math.exp(-delta * 8)
+    if (Math.abs(dA) < 0.002 && Math.abs(dP) < 0.002) {
+      sph.theta = g.azimuth
+      sph.phi = g.polar
+      goal.current = null
+    } else {
+      sph.theta += dA * k
+      sph.phi += dP * k
+    }
+    state.camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph))
+    state.camera.lookAt(controls.target)
+    controls.update()
+  })
+  return null
+}
+
 /** Угол обзора 3/4 — насколько разворачиваем футболку от фронтального вида. */
 const QUARTER = (35 * Math.PI) / 180
 /** Запас вокруг футболки в кадре листа мокапа. */
@@ -180,20 +250,10 @@ function MockupCapture() {
       const centre = box.getCenter(new THREE.Vector3())
       const dim = box.getSize(new THREE.Vector3())
       // На какой стороне (x) какой рукав — чтобы развернуть футболку к нужному
-      const sideOf = (id: string) => {
-        let sign = id === 'sleeve_left' ? 1 : -1
-        tshirt.traverse((o) => {
-          const m = o as THREE.Mesh
-          if (m.isMesh && (m.material as THREE.Material).name === id) {
-            sign = Math.sign(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()).x - centre.x) || sign
-          }
-        })
-        return sign
-      }
       const angleOf = (v: (typeof views)[number]) => {
         if (v.kind === 'front') return 0
         if (v.kind === 'back') return Math.PI
-        const s = sideOf((v as { toward: string }).toward)
+        const s = sideOf(tshirt, centre, (v as { toward: string }).toward)
         if (v.kind === 'side') return (s * Math.PI) / 2
         if (v.kind === 'quarterFront') return s * QUARTER
         return Math.PI - s * QUARTER
@@ -268,6 +328,10 @@ export function Viewer3D({ color, garmentId, design, drag }: {
   const t = useT()
   const [zones, setZones] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [viewRequest, setViewRequest] = useState<ViewRequest | null>(null)
+  const views: CameraView[] = hasPiece('sleeve_left') ? ['front', 'back', 'left', 'right'] : ['front', 'back']
+  const viewName: Record<CameraView, string> = { front: t.cameraFront, back: t.cameraBack, left: t.cameraLeft, right: t.cameraRight }
+  const viewTitle: Record<CameraView, string> = { front: t.cameraFront, back: t.cameraBack, left: t.cameraLeftTitle, right: t.cameraRightTitle }
   // Пока принт тянут по модели, зоны видны всегда — после отпускания возвращается выбор кнопки
   const [dragging, setDragging] = useState(false)
   const showZones = zones || dragging
@@ -359,6 +423,7 @@ export function Viewer3D({ color, garmentId, design, drag }: {
           minPolarAngle={Math.PI * 0.15}
           maxPolarAngle={Math.PI * 0.62}
         />
+        <CameraViews request={viewRequest} />
         <ClothSway />
         <LightFollow />
         <MockupCapture />
@@ -369,6 +434,20 @@ export function Viewer3D({ color, garmentId, design, drag }: {
           <div className="viewer-loading">{t.loadingModel}</div>
         </div>
       )}
+      <div className="segmented viewer-views" role="group" aria-label={t.cameraViews}>
+        {views.map((v) => (
+          <button
+            key={v}
+            type="button"
+            className="segment"
+            title={viewTitle[v]}
+            aria-label={viewTitle[v]}
+            onClick={() => setViewRequest((r) => ({ view: v, n: (r?.n ?? 0) + 1 }))}
+          >
+            {viewName[v]}
+          </button>
+        ))}
+      </div>
       <button type="button" className="chip viewer-zones" aria-pressed={zones} onClick={() => setZones((v) => !v)}>
         {t.viewerZones}
       </button>

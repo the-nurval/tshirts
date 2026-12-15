@@ -408,7 +408,8 @@ h2 {
   .is-secondary .editor-toolbar,
   .is-secondary .editor-hint,
   .is-secondary .viewer-hint,
-  .is-secondary .viewer-zones {
+  .is-secondary .viewer-zones,
+  .is-secondary .viewer-views {
     display: none;
   }
   /* Подсказки крупного вида не прячутся под маленьким окном */
@@ -1063,4 +1064,33 @@ h2 {
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
   font-size: 12px;
   white-space: nowrap;
+}
+
+/* Ракурсы: по высоте как кнопка «Зоны печати» (32 px с рамкой) */
+.viewer-views {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+}
+.viewer-views .segment {
+  height: 30px;
+  padding: 0 var(--space-2);
+  border-radius: calc(var(--control-radius) - 1px);
+}
+.viewer-views .segment:hover {
+  color: var(--text);
+}
+/* Узкое окно 3D: «Зоны печати» уходят строкой ниже, чтобы не наезжать на ракурсы */
+.viewer {
+  container-type: inline-size;
+}
+@container (max-width: 520px) {
+  .viewer-zones {
+    top: calc(var(--space-3) + 32px + var(--space-2));
+  }
 }
