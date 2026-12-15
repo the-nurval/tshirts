@@ -1335,3 +1335,90 @@ h2 {
   opacity: 0.4;
   cursor: default;
 }
+
+/* ---------- Обучалка */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+.tour-dim,
+.tour-hole {
+  position: fixed;
+  pointer-events: none;
+  transition: left 0.2s, top 0.2s, width 0.2s, height 0.2s;
+}
+.tour-dim {
+  inset: 0;
+  background: rgb(28 28 26 / 0.5);
+}
+.tour-hole {
+  border-radius: var(--card-radius);
+  box-shadow: 0 0 0 9999px rgb(28 28 26 / 0.5);
+  outline: 2px solid #fff;
+}
+.tour::before {
+  /* прозрачный слой ловит нажатия — под подсказкой ничего случайно не нажмётся */
+  content: '';
+  position: fixed;
+  inset: 0;
+}
+.tour-card {
+  position: fixed;
+  padding: var(--space-4);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.24);
+  transition: top 0.2s, left 0.2s;
+}
+.tour-count {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.tour-title {
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.tour-text {
+  margin: 0 0 var(--space-4);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.tour-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tour-actions .button {
+  width: auto;
+  padding: 0 var(--space-4);
+}
+.tour-dots {
+  display: flex;
+  gap: var(--space-1);
+  margin-right: auto;
+}
+.tour-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border);
+}
+.tour-dots .is-active {
+  width: 16px;
+  border-radius: 3px;
+  background: var(--text);
+}
+.tour-skip {
+  border-color: transparent;
+}
+.tour-button {
+  flex: none;
+  border: 1px solid var(--border);
+  font-weight: 600;
+}

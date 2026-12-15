@@ -15,7 +15,7 @@ export function Stepper({ value, onChange }: { value: Step; onChange: (s: Step) 
   const name = useStepName()
   const current = STEPS.indexOf(value)
   return (
-    <nav className="stepper" aria-label={t.stepsLabel}>
+    <nav className="stepper" aria-label={t.stepsLabel} data-tour="steps">
       <ol>
         {STEPS.map((s, i) => (
           <li key={s}>

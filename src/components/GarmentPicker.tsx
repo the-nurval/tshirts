@@ -22,7 +22,7 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
   const k = from ? cur.chestHalf / from.chestHalf : 1
 
   return (
-    <section className="card">
+    <section className="card" data-tour="garment">
       <h2 className="card-title">{t.garmentSection}</h2>
       {products.length > 1 && (
         <div className="chips" role="group" aria-label={t.garmentSection}>

@@ -285,7 +285,7 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
                 )
               })}
             </ul>
-            <button type="button" className="button button-primary" disabled={busy !== null} onClick={exportZip}>
+            <button type="button" className="button button-primary" data-tour="zip" disabled={busy !== null} onClick={exportZip}>
               {busy === 'zip' ? t.exportBusy : t.exportZip}
             </button>
             <span className="field-hint">{t.exportZipHint}</span>
@@ -301,7 +301,7 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
         {hiddenCount > 0 && <span className="field-error">{fmt(t.exportHiddenWarning, { n: hiddenCount })}</span>}
       </div>
       <div className="field">
-        <button type="button" className="button" disabled={busy !== null} onClick={exportMockup}>
+        <button type="button" className="button" data-tour="mockup" disabled={busy !== null} onClick={exportMockup}>
           {busy === 'mockup' ? t.exportBusy : t.exportMockup}
         </button>
         <span className="field-hint">{t.exportMockupHint}</span>

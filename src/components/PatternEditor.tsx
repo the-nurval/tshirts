@@ -336,7 +336,7 @@ export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId
     canvas.requestRenderAll()
   }, [selectedId, items])
 
-  return <div className="editor-canvas" ref={hostRef} />
+  return <div className="editor-canvas" ref={hostRef} data-tour="editor" />
 }
 
 function normAngle(a: number) {

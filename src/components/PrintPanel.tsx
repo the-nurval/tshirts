@@ -75,7 +75,7 @@ export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffe
   return (
     <section className="card">
       <h2 className="card-title">{t.printSection}</h2>
-      <div className="field">
+      <div className="field" data-tour="upload">
         <button type="button" className="button button-primary" onClick={() => inputRef.current?.click()}>
           {t.uploadPrint}
         </button>

@@ -8,6 +8,7 @@ import { ExportPanel } from './components/ExportPanel'
 import { GarmentPicker } from './components/GarmentPicker'
 import { EditorToolbar } from './components/EditorToolbar'
 import { ShortcutsDialog } from './components/ShortcutsDialog'
+import { Tour, tourSeen } from './components/Tour'
 import { NewOrderDialog, Stepper, ViewSwitch, useStepName, type View } from './components/Steps'
 import {
   DEFAULT_GARMENT_ID,
@@ -86,6 +87,8 @@ export function App() {
   /** С какой футболки перенесены принты — пока показываем кнопку «Масштабировать принт» */
   const [scaleFrom, setScaleFrom] = useState<string | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  /** Обучалка: для какого шага показана (сама открывается один раз на шаг) */
+  const [tour, setTour] = useState<Step | null>(null)
   /** Скопированный принт (Ctrl+C) и деталь, с которой его взяли. */
   const clipboard = useRef<{ piece: PrintPieceId; item: PrintItem } | null>(null)
   /** Отложенная вставка скопированного принта — отменяется, если в буфере оказалась картинка. */
@@ -465,6 +468,15 @@ export function App() {
     pendingPaste.current = 0
   }, [])
 
+  // Обучалка при первом заходе на шаг — после того как экран успел отрисоваться
+  useEffect(() => {
+    setTour(null)
+    if (tourSeen(step) || shared === 'loading') return
+    const id = window.setTimeout(() => setTour(step), 900)
+    return () => window.clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- только смена шага
+  }, [step])
+
   const counts = Object.fromEntries(Object.entries(design).map(([k, v]) => [k, v.length])) as Record<PrintPieceId, number>
   const problems = Object.fromEntries(
     Object.entries(design).map(([k, v]) => [k, v.some((it) => !it.hidden && !isPrintOk(it))]),
@@ -479,6 +491,9 @@ export function App() {
         <h1 className="app-title">{t.appTitle}</h1>
         <Stepper value={step} onChange={setStep} />
         <ViewSwitch value={view} onChange={setView} />
+        <button type="button" className="icon-button tour-button" onClick={() => setTour(step)} title={t.tourReplay} aria-label={t.tourReplay}>
+          <span aria-hidden="true" className="icon-text">?</span>
+        </button>
         <button type="button" className="button new-order" onClick={() => setNewOrderOpen(true)} title={t.newOrder}>
           <span className="new-order-text">{t.newOrder}</span>
           <span className="new-order-icon icon-text" aria-hidden="true">+</span>
@@ -552,7 +567,7 @@ export function App() {
             </button>
           )}
           {stepIndex < STEPS.length - 1 && (
-            <button type="button" className="button button-primary nav-next" onClick={() => setStep(STEPS[stepIndex + 1])}>
+            <button type="button" className="button button-primary nav-next" data-tour="next" onClick={() => setStep(STEPS[stepIndex + 1])}>
               {t.next}
             </button>
           )}
@@ -619,6 +634,7 @@ export function App() {
         </main>
       </div>
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+      {tour && <Tour key={tour} step={tour} onOpenSheet={() => setSheetOpen(true)} onClose={() => setTour(null)} />}
       {newOrderOpen && <NewOrderDialog onConfirm={startNewOrder} onClose={() => setNewOrderOpen(false)} />}
     </div>
   )

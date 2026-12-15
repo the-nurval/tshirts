@@ -373,7 +373,7 @@ export function Viewer3D({ color, garmentId, design, drag }: {
     [drag],
   )
   return (
-    <div className="viewer" ref={viewerRef}>
+    <div className="viewer" ref={viewerRef} data-tour="viewer">
       <Canvas
         shadows={{ type: THREE.PCFShadowMap }}
         dpr={[1, 2]}
@@ -448,7 +448,7 @@ export function Viewer3D({ color, garmentId, design, drag }: {
           </button>
         ))}
       </div>
-      <button type="button" className="chip viewer-zones" aria-pressed={zones} onClick={() => setZones((v) => !v)}>
+      <button type="button" data-tour="zones" className="chip viewer-zones" aria-pressed={zones} onClick={() => setZones((v) => !v)}>
         {t.viewerZones}
       </button>
       {hoverLabel}
