@@ -1,10 +1,10 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { fmt, useT } from '../i18n'
 import { pieceById, pieceReference, printOffsets, rotatedHalfSize, type PrintItem, type PrintPieceId } from '../editor/design'
 import { printQuality, type PrintQuality } from '../editor/quality'
 import { NumField, formatNum } from './NumField'
 import { usePieceName } from './PieceTabs'
-import { zoneStatus, zonesForPiece } from '../editor/zones'
+import { zoneById, zoneRect, zoneStatus, zonesForPiece } from '../editor/zones'
 import { EffectControls } from './EffectControls'
 import type { PrintEffect } from '../editor/effects'
 
@@ -19,9 +19,11 @@ interface Props {
   fabricColor: string
   /** id поля выбора файла — чтобы кнопка «Загрузить» могла быть и вне панели */
   inputId?: string
+  /** В буфере обмена оказалась картинка — вставляем её, а не скопированный принт */
+  onPasteImage?: () => void
 }
 
-export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, onPatch, fabricColor, inputId }: Props) {
+export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffect, onPatch, fabricColor, inputId, onPasteImage }: Props) {
   const t = useT()
   const pieceName = usePieceName()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -39,6 +41,25 @@ export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffe
     if (inputRef.current) inputRef.current.value = ''
   }
 
+  // Ctrl+V с картинкой в буфере (скриншот, скопированный файл) — как загрузка файла
+  const pasteRef = useRef({ handleFiles, onPasteImage })
+  pasteRef.current = { handleFiles, onPasteImage }
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const el = e.target as HTMLElement
+      if (el.closest?.('input, textarea, select, [contenteditable]')) return
+      const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'))
+      if (files.length === 0) return
+      e.preventDefault()
+      pasteRef.current.onPasteImage?.()
+      const dt = new DataTransfer()
+      files.forEach((f) => dt.items.add(f))
+      void pasteRef.current.handleFiles(dt.files)
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [])
+
   return (
     <section className="card">
       <h2 className="card-title">{t.printSection}</h2>
@@ -55,7 +76,7 @@ export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffe
           hidden
           onChange={(e) => void handleFiles(e.target.files)}
         />
-        <span className="field-hint">{fmt(t.uploadHint, { piece: pieceName(piece) })}</span>
+        <span className="field-hint">{fmt(t.uploadHint, { piece: pieceName(piece) })} {t.pasteHint}</span>
         {error && <span className="field-error">{error}</span>}
       </div>
       {selected ? <PrintInfo key={selected.id} piece={piece} item={selected} onDelete={onDelete} onZone={onZone} onPatch={onPatch}>
@@ -132,6 +153,18 @@ function PrintInfo({ piece, item, onDelete, onZone, onPatch, children }: {
         </button>
       </div>
       <span className="field-hint">{t.centreSignHint}</span>
+      <AlignRow item={item} onPatch={onPatch} />
+      <div className="print-actions" role="group" aria-label={t.printActions}>
+        <button type="button" className="button" title={t.rotateLeft} aria-label={t.rotateLeft} onClick={() => setAngle(item.angle - 90)}>
+          <RotateIcon /> 90°
+        </button>
+        <button type="button" className="button" title={t.rotateRight} aria-label={t.rotateRight} onClick={() => setAngle(item.angle + 90)}>
+          <RotateIcon right /> 90°
+        </button>
+        <button type="button" className="button" aria-pressed={!!item.flipX} onClick={() => onPatch({ flipX: !item.flipX })}>
+          <MirrorIcon /> {t.mirror}
+        </button>
+      </div>
       {quality && <QualityRow q={quality} onFit={(w, h) => resize(w, h)} />}
       <div className="field">
         <span className="field-label">{t.zoneSection}</span>
@@ -166,6 +199,98 @@ function PrintInfo({ piece, item, onDelete, onZone, onPatch, children }: {
         {t.deletePrint}
       </button>
     </>
+  )
+}
+
+type Align = 'left' | 'centre' | 'right' | 'top' | 'middle' | 'bottom'
+const ALIGNS: Align[] = ['left', 'centre', 'right', 'top', 'middle', 'bottom']
+
+/** Выравнивание принта по краям и центру его зоны печати (с учётом поворота). */
+function AlignRow({ item, onPatch }: { item: PrintItem; onPatch: (patch: Partial<PrintItem>) => void }) {
+  const t = useT()
+  const zone = zoneById(item.zoneId)
+  const names: Record<Align, string> = {
+    left: t.alignLeft, centre: t.alignCentre, right: t.alignRight, top: t.alignTop, middle: t.alignMiddle, bottom: t.alignBottom,
+  }
+  const target = (a: Align): Partial<PrintItem> => {
+    if (!zone) return {}
+    const r = zoneRect(zone)
+    const { halfW, halfH } = rotatedHalfSize(item)
+    switch (a) {
+      case 'left': return { cx: r.x + halfW }
+      case 'centre': return { cx: r.cx }
+      case 'right': return { cx: r.x + r.w - halfW }
+      case 'top': return { cy: r.y + halfH }
+      case 'middle': return { cy: r.y + r.h / 2 }
+      case 'bottom': return { cy: r.y + r.h - halfH }
+    }
+  }
+  const isAt = (a: Align) => {
+    const p = target(a)
+    return (p.cx === undefined || Math.abs(p.cx - item.cx) < 0.05) && (p.cy === undefined || Math.abs(p.cy - item.cy) < 0.05)
+  }
+  return (
+    <div className="field">
+      <span className="field-label">{zone ? fmt(t.alignInZone, { zone: t[zone.nameKey] }) : t.alignTitle}</span>
+      <div className="align-row" role="group" aria-label={t.alignTitle}>
+        {ALIGNS.map((a) => (
+          <button
+            key={a}
+            type="button"
+            className="icon-button align-button"
+            title={names[a]}
+            aria-label={names[a]}
+            disabled={!zone || isAt(a)}
+            onClick={() => onPatch(target(a))}
+          >
+            <AlignIcon a={a} />
+          </button>
+        ))}
+      </div>
+      {!zone && <span className="field-hint">{t.alignNoZone}</span>}
+    </div>
+  )
+}
+
+/** Значок: линия края (или центра) и прямоугольник принта у неё. */
+function AlignIcon({ a }: { a: Align }) {
+  const vertical = a === 'left' || a === 'centre' || a === 'right'
+  const line = { left: 3, centre: 10, right: 17, top: 3, middle: 10, bottom: 17 }[a]
+  // прямоугольник 8×10, прижатый к линии
+  const pos = { left: 3, centre: 6, right: 9, top: 3, middle: 6, bottom: 9 }[a]
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+      {vertical ? (
+        <>
+          <path d={`M${line} 2v16`} />
+          <rect x={pos} y="5" width="8" height="10" rx="1.5" fill="currentColor" fillOpacity="0.25" stroke="none" />
+        </>
+      ) : (
+        <>
+          <path d={`M2 ${line}h16`} />
+          <rect x="5" y={pos} width="10" height="8" rx="1.5" fill="currentColor" fillOpacity="0.25" stroke="none" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+function RotateIcon({ right }: { right?: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" style={right ? { transform: 'scaleX(-1)' } : undefined}>
+      <path d="M4.5 9.5a6 6 0 1 1 1.8 4.6" />
+      <path d="M4 5v4.5h4.5" />
+    </svg>
+  )
+}
+
+function MirrorIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round">
+      <path d="M10 3v14" strokeDasharray="2 2" />
+      <path d="M7.5 6 3 14h4.5z" />
+      <path d="M12.5 6 17 14h-4.5z" />
+    </svg>
   )
 }
 

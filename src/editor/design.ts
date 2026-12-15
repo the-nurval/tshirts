@@ -13,6 +13,8 @@ export interface PrintItem {
   heightMm: number
   /** Поворот по часовой стрелке, градусы. */
   angle: number
+  /** Картинка отражена слева направо (зеркально). */
+  flipX?: boolean
   /** Зона печати, к которой привязан принт (null — вне зон). */
   zoneId: string | null
   /** Растр или потёртость (null — сплошная заливка). */

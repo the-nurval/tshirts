@@ -121,6 +121,7 @@ export async function loadSharedDesign(id: string): Promise<SharedDesign> {
       id: it.id, imageId: it.imageId, cx: it.cx, cy: it.cy, widthMm: it.widthMm, heightMm: it.heightMm, angle: it.angle,
       zoneId: typeof it.zoneId === 'string' ? it.zoneId : null,
       effect: cleanEffect(it.effect),
+      ...(it.flipX === true ? { flipX: true } : {}),
     }))
   }
   for (const [imageId, meta] of Object.entries(data.images ?? {})) {

@@ -76,6 +76,7 @@ export function drawPrints(
     ctx.setTransform(ppm, 0, 0, ppm, -originX * ppm, -originY * ppm)
     ctx.translate(it.cx, it.cy)
     ctx.rotate((it.angle * Math.PI) / 180)
+    if (it.flipX) ctx.scale(-1, 1)
     const src = !it.effect
       ? img.element
       : forExport

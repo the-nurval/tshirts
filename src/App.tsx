@@ -82,6 +82,8 @@ export function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   /** Скопированный принт (Ctrl+C) и деталь, с которой его взяли. */
   const clipboard = useRef<{ piece: PrintPieceId; item: PrintItem } | null>(null)
+  /** Отложенная вставка скопированного принта — отменяется, если в буфере оказалась картинка. */
+  const pendingPaste = useRef(0)
 
   const dispatch = useCallback(
     (action: DesignAction, opts?: { gesture?: boolean; coalesce?: string }) =>
@@ -314,17 +316,23 @@ export function App() {
         return
       }
       if (mod && e.code === 'KeyV' && clipboard.current) {
-        e.preventDefault()
-        const pasted = addCopy(clipboard.current.item, clipboard.current.piece)
-        // Повторная вставка на ту же деталь — каждая следующая копия сдвинута от предыдущей.
-        clipboard.current = { piece, item: pasted }
+        // Сначала даём браузеру прислать событие paste: если в буфере картинка (скриншот, файл) —
+        // вставится она. Если нет — вставляем скопированный принт.
+        const copied = clipboard.current
+        pendingPaste.current = window.setTimeout(() => {
+          pendingPaste.current = 0
+          const pasted = addCopy(copied.item, copied.piece)
+          // Повторная вставка на ту же деталь — каждая следующая копия сдвинута от предыдущей.
+          clipboard.current = { piece, item: pasted }
+        }, 0)
         return
       }
       const sel = list.find((it) => it.id === selectedId)
       if (!sel) return
       if (mod && e.code === 'KeyC') {
         if (window.getSelection()?.toString()) return
-        e.preventDefault()
+        // Без preventDefault: событие copy ниже заменит содержимое системного буфера,
+        // чтобы старый скриншот из буфера не перебил скопированный принт при вставке.
         clipboard.current = { piece, item: sel }
         return
       }
@@ -353,6 +361,24 @@ export function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [addCopy, deleteSelected, design, dispatch, piece, redo, selectedId, shortcutsOpen, undo])
+
+  // Ctrl+C по принту: в системный буфер кладём пустой текст, чтобы при вставке взялся принт, а не старый скриншот
+  useEffect(() => {
+    const onCopy = (e: ClipboardEvent) => {
+      const el = e.target as HTMLElement
+      if (el.closest?.('input, textarea, select, [contenteditable]') || window.getSelection()?.toString()) return
+      if (!selectedId) return
+      e.preventDefault()
+      e.clipboardData?.setData('text/plain', '')
+    }
+    window.addEventListener('copy', onCopy)
+    return () => window.removeEventListener('copy', onCopy)
+  }, [selectedId])
+
+  const cancelPendingPaste = useCallback(() => {
+    window.clearTimeout(pendingPaste.current)
+    pendingPaste.current = 0
+  }, [])
 
   const counts = Object.fromEntries(Object.entries(design).map(([k, v]) => [k, v.length])) as Record<PrintPieceId, number>
   const problems = Object.fromEntries(
@@ -402,6 +428,7 @@ export function App() {
               piece={piece}
               selected={selected}
               onUpload={upload}
+              onPasteImage={cancelPendingPaste}
               onDelete={deleteSelected}
               onZone={moveToZone}
               onEffect={setEffect}

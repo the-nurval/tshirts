@@ -297,10 +297,11 @@ export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId
         Math.abs(obj.left - it.cx) < 1e-6 &&
         Math.abs(obj.top - it.cy) < 1e-6 &&
         Math.abs(normAngle(obj.angle) - it.angle) < 1e-6 &&
+        obj.flipX === !!it.flipX &&
         Math.abs(obj.width * obj.scaleX - it.widthMm) < 1e-6 &&
         Math.abs(obj.height * obj.scaleY - it.heightMm) < 1e-6
       if (!same) {
-        obj.set({ left: it.cx, top: it.cy, angle: it.angle, scaleX: it.widthMm / obj.width, scaleY: it.heightMm / obj.height })
+        obj.set({ left: it.cx, top: it.cy, angle: it.angle, flipX: !!it.flipX, scaleX: it.widthMm / obj.width, scaleY: it.heightMm / obj.height })
         obj.setCoords()
       }
       const color = isPrintOk(it) ? ACCENT : DANGER
