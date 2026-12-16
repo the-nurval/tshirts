@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { Viewer3D } from './components/Viewer3D'
 import { FabricColorControl } from './components/FabricColorControl'
-import { PatternEditor } from './components/PatternEditor'
-import { PieceTabs } from './components/PieceTabs'
+import { PatternEditor, type PatternFocus } from './components/PatternEditor'
+import { PieceTabs, usePieceName } from './components/PieceTabs'
 import { PrintPanel } from './components/PrintPanel'
 import { ExportPanel } from './components/ExportPanel'
 import { GarmentPicker } from './components/GarmentPicker'
@@ -81,6 +81,9 @@ export function App() {
   const [history, historyDispatch] = useReducer(historyReducer, emptyDesign, initHistory)
   const design = history.present
   const [piece, setPiece] = useState<PrintPieceId>('front')
+  /** Лист выкройки: на телефоне сразу крупно текущая деталь, на большом экране — все детали. */
+  const [focus, setFocus] = useState<PatternFocus>(() => ({ target: window.matchMedia('(max-width: 767.98px)').matches ? 'front' : 'all', seq: 0 }))
+  const pieceName = usePieceName()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [garmentId, setGarmentId] = useState(DEFAULT_GARMENT_ID)
   const [garmentLoading, setGarmentLoading] = useState(false)
@@ -220,9 +223,11 @@ export function App() {
     if (selectedId && !design[piece].some((it) => it.id === selectedId)) setSelectedId(null)
   }, [design, piece, selectedId])
 
+  /** Вкладка детали: деталь становится текущей и показывается крупно. */
   const changePiece = (id: PrintPieceId) => {
     setSelectedId(null)
     setPiece(id)
+    setFocus((f) => ({ target: id, seq: f.seq + 1 }))
   }
 
   const upload = async (file: File) => {
@@ -588,15 +593,21 @@ export function App() {
           <PieceTabs value={piece} onChange={changePiece} counts={counts} problems={problems} />
           <div className="editor-body">
             <PatternEditor
-              piece={piece}
+              design={design}
               garmentId={garmentId}
-              items={design[piece]}
               fabricColor={fabricColor}
               selectedId={selectedId}
-              onSelect={setSelectedId}
+              activePiece={piece}
+              focus={focus}
+              onSelect={(sel) => {
+                if (sel) setPiece(sel.piece)
+                setSelectedId(sel?.id ?? null)
+              }}
+              onActivatePiece={setPiece}
               dispatch={dispatch}
               onCommit={commit}
               zoneLabel={zoneLabel}
+              pieceName={pieceName}
             />
             <EditorToolbar
               canUndo={canUndo}

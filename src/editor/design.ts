@@ -64,9 +64,20 @@ export type DesignAction =
   | { type: 'replace'; design: Design }
   /** Сдвиг принта в стопке слоёв: +1 — выше (ближе к зрителю), −1 — ниже. */
   | { type: 'move'; piece: PrintPieceId; id: string; by: 1 | -1 }
+  /** Принт перетащили на другую деталь: снимаем с одной, кладём поверх на другую. */
+  | { type: 'transfer'; from: PrintPieceId; to: PrintPieceId; id: string; patch: Partial<PrintItem> }
 
 export function designReducer(state: Design, action: DesignAction): Design {
   if (action.type === 'replace') return action.design
+  if (action.type === 'transfer') {
+    const it = state[action.from].find((i) => i.id === action.id)
+    if (!it || action.from === action.to) return state
+    return {
+      ...state,
+      [action.from]: state[action.from].filter((i) => i.id !== action.id),
+      [action.to]: [...state[action.to], { ...it, ...action.patch }],
+    }
+  }
   const list = state[action.piece]
   switch (action.type) {
     case 'add':

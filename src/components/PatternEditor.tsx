@@ -1,47 +1,79 @@
-import { useEffect, useRef } from 'react'
-import { Canvas, Circle, FabricImage, Line, Polygon, type FabricObject, type TPointerEventInfo } from 'fabric'
-import { pieceById, pieceReference, rotatedHalfSize, type DesignAction, type PrintItem, type PrintPieceId } from '../editor/design'
+import { useEffect, useRef, useState } from 'react'
+import { Canvas, Circle, FabricImage, Line, Point, Polygon, type FabricObject, type TPointerEventInfo } from 'fabric'
+import { PRINT_PIECE_IDS, pieceById, pieceReference, rotatedHalfSize, type Design, type DesignAction, type PrintItem, type PrintPieceId } from '../editor/design'
 import { cropPx, getImage } from '../editor/images'
 import { cachedEffect } from '../editor/effects'
+import { GAP_X_MM, LABEL_SPACE_MM, insidePolygon, patternLayout, type PieceBox } from '../editor/layout'
 import { isPrintOk, pickZone, zoneById, zoneOverflowMm, zoneRect, zonesForPiece, type PrintZone } from '../editor/zones'
+import { useT } from '../i18n'
+
+/** Что показать целиком: все детали или одну. */
+export type PatternFocus = { target: PrintPieceId | 'all'; seq: number }
 
 interface Props {
-  piece: PrintPieceId
-  /** Текущая футболка: при смене перерисовываем контур детали */
+  /** Принты по деталям текущего изделия. */
+  design: Design
+  /** Текущее изделие: при смене перерисовываем лист */
   garmentId: string
-  items: PrintItem[]
   fabricColor: string
   selectedId: string | null
-  onSelect: (id: string | null) => void
+  /** Деталь, куда ляжет новый принт — её подпись выделена. */
+  activePiece: PrintPieceId
+  focus: PatternFocus
+  onSelect: (sel: { piece: PrintPieceId; id: string } | null) => void
+  /** Нажали на пустое место детали — она становится текущей. */
+  onActivatePiece: (piece: PrintPieceId) => void
   /** gesture — промежуточный шаг перетаскивания/масштаба/поворота; onCommit — жест закончен (один шаг отмены). */
   dispatch: (a: DesignAction, opts?: { gesture?: boolean }) => void
   onCommit: () => void
   /** Подпись зоны на выкройке: короткая (название) или полная (с максимальным размером). */
   zoneLabel: (zone: PrintZone, full: boolean) => string
+  pieceName: (id: PrintPieceId) => string
 }
 
-type Tagged = FabricObject & { printId?: string; guide?: boolean }
+type Tagged = FabricObject & { printId?: string; piece?: PrintPieceId; guide?: boolean }
+type Rect = { x: number; y: number; w: number; h: number }
 
-const PADDING_PX = 16
 const ACCENT = '#2f6fed'
 const DANGER = '#c0392b'
 const GUIDE = '#9a9a94'
+const TEXT = '#1c1c1a'
+const MUTED = '#6b6b66'
 /** Радиус «магнита» к центру и верху зоны, в пикселях экрана. */
 const SNAP_PX = 10
+/** Поля при «вписать»: по краям и снизу (там панель масштаба), px. */
+const PAD_PX = 16
+const PAD_BOTTOM_PX = 72
+/** Натуральный размер на экране: 96 точек на дюйм. */
+const PX_PER_MM = 96 / 25.4
+const ZOOM_MIN = 0.05
+const ZOOM_MAX = PX_PER_MM * 8
+const ZOOM_STEP = 1.25
 
 /**
- * Редактор одной детали. Холст Fabric работает прямо в миллиметрах: масштаб «пиксели на мм»
- * задаёт viewportTransform, поэтому координаты объектов — это сразу мм детали.
+ * Лист выкройки: все детали изделия на одном холсте, принт можно перетащить с детали на деталь.
+ * Холст Fabric работает в миллиметрах листа: масштаб и сдвиг задаёт viewportTransform.
+ * Координаты принта хранятся в мм своей детали; на листе к ним добавляется место детали.
  * Источник правды — состояние React (design); Fabric только показывает и сообщает об изменениях.
  */
-export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId, onSelect, dispatch, onCommit, zoneLabel }: Props) {
+export function PatternEditor(props: Props) {
+  const { design, garmentId, fabricColor, selectedId, activePiece, focus } = props
+  const t = useT()
   const hostRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<Canvas | null>(null)
-  const outlineRef = useRef<Polygon | null>(null)
+  const outlinesRef = useRef<Polygon[]>([])
+  const guidesRef = useRef<FabricObject[]>([])
+  const layoutRef = useRef(patternLayout())
+  /** Что держим в кадре при изменении размера окна; null — масштаб выбран вручную. */
+  const targetRef = useRef<PrintPieceId | 'all' | null>(focus.target)
+  const frameRef = useRef<(target: PrintPieceId | 'all') => void>(() => {})
+  const zoomRef = useRef<(k: number) => void>(() => {})
   /** Идёт масштабирование мышью/пальцем — картинку с эффектом пересчитаем, когда отпустят. */
   const scalingRef = useRef(false)
-  const cb = useRef({ onSelect, dispatch, onCommit, piece, items, selectedId, zoneLabel })
-  cb.current = { onSelect, dispatch, onCommit, piece, items, selectedId, zoneLabel }
+  const [zoom, setZoom] = useState(1)
+  const [showZones, setShowZones] = useState(true)
+  const cb = useRef({ ...props, showZones })
+  cb.current = { ...props, showZones }
 
   // Создание холста (один раз)
   useEffect(() => {
@@ -53,62 +85,103 @@ export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId
       preserveObjectStacking: true,
       uniformScaling: true,
       backgroundColor: 'transparent',
+      defaultCursor: 'grab',
     })
     // Shift в Fabric по умолчанию добавляет объект к выделению — у нас всегда один принт, Shift нужен для других жестов.
     ;(canvas as unknown as { selectionKey: null }).selectionKey = null
     canvasRef.current = canvas
 
-    const fit = () => {
+    const box = (id: PrintPieceId) => layoutRef.current.boxes.get(id)!
+    const viewChanged = () => {
+      setZoom(canvas.getZoom())
+      canvas.requestRenderAll()
+    }
+    const setView = (z: number, tx: number, ty: number) => {
+      canvas.setViewportTransform([z, 0, 0, z, tx, ty])
+      viewChanged()
+    }
+    /** Показать прямоугольник листа целиком. */
+    const frameRect = (r: Rect) => {
+      const w = canvas.getWidth()
+      const h = canvas.getHeight()
+      if (w < 1 || h < 1) return
+      const z = Math.min(ZOOM_MAX, (w - 2 * PAD_PX) / r.w, (h - PAD_PX - PAD_BOTTOM_PX) / r.h)
+      setView(z, (w - r.w * z) / 2 - r.x * z, PAD_PX + (h - PAD_PX - PAD_BOTTOM_PX - r.h * z) / 2 - r.y * z)
+    }
+    const frame = (target: PrintPieceId | 'all') => {
+      const L = layoutRef.current
+      const b = target === 'all' ? null : L.boxes.get(target)
+      targetRef.current = b ? target : 'all'
+      frameRect(b ? { x: b.x, y: b.y, w: b.w, h: b.h + LABEL_SPACE_MM } : { x: 0, y: 0, w: L.width, h: L.height })
+    }
+    frameRef.current = frame
+    const zoomAt = (z: number, x: number, y: number) => {
+      canvas.zoomToPoint(new Point(x, y), Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)))
+      targetRef.current = null
+      viewChanged()
+    }
+    zoomRef.current = (k) => zoomAt(canvas.getZoom() * k, canvas.getWidth() / 2, canvas.getHeight() / 2)
+
+    const resize = () => {
       const { width, height } = host.getBoundingClientRect()
       if (width < 1 || height < 1) return
       canvas.setDimensions({ width, height })
-      const p = pieceById(cb.current.piece)
-      const z = Math.min((width - 2 * PADDING_PX) / p.widthMm, (height - 2 * PADDING_PX) / p.heightMm)
-      canvas.setViewportTransform([z, 0, 0, z, (width - p.widthMm * z) / 2, (height - p.heightMm * z) / 2])
-      canvas.requestRenderAll()
+      if (targetRef.current) frame(targetRef.current)
+      else canvas.requestRenderAll()
     }
-    const ro = new ResizeObserver(fit)
+    const ro = new ResizeObserver(resize)
     ro.observe(host)
-    ;(canvas as Canvas & { fitToHost?: () => void }).fitToHost = fit
 
-    const candidate = (obj: Tagged): PrintItem | null => {
-      const it = cb.current.items.find((i) => i.id === obj.printId)
+    /** Деталь под точкой листа (по контуру). */
+    const pieceAt = (x: number, y: number): PrintPieceId | null => {
+      for (const b of layoutRef.current.boxes.values()) {
+        if (x < b.x || y < b.y || x > b.x + b.w || y > b.y + b.h) continue
+        if (insidePolygon(x - b.x, y - b.y, pieceById(b.id).outline)) return b.id
+      }
+      return null
+    }
+
+    /** Принт по объекту на холсте — в мм детали `on` (по умолчанию своей). */
+    const candidate = (obj: Tagged, on = obj.piece): PrintItem | null => {
+      if (!obj.piece || !on) return null
+      const it = cb.current.design[obj.piece].find((i) => i.id === obj.printId)
       if (!it) return null
       const img = obj as unknown as FabricImage
+      const b = box(on)
       return {
         ...it,
-        cx: obj.left,
-        cy: obj.top,
+        cx: obj.left - b.x,
+        cy: obj.top - b.y,
         widthMm: img.width * obj.scaleX,
         heightMm: img.height * obj.scaleY,
         angle: normAngle(obj.angle),
       }
     }
 
-    // Привязка: центр принта — к центральной линии зоны, верхний край — к верху зоны.
+    // Привязка: центр принта — к центральной линии зоны, верхний край — к верху зоны (той детали, над которой принт).
     const snap = (obj: Tagged, axes = { x: true, y: true }) => {
-      const probe = candidate(obj)
-      const zone = probe && zoneById(pickZone(cb.current.piece, probe))
-      if (!probe || !zone) return
+      const on = pieceAt(obj.left, obj.top) ?? obj.piece
+      const probe = on && candidate(obj, on)
+      const zone = probe && zoneById(pickZone(on, probe))
+      if (!on || !probe || !zone) return
+      const b = box(on)
       const r = zoneRect(zone)
       const thr = SNAP_PX / canvas.getZoom()
       const { halfH } = rotatedHalfSize(probe)
-      if (axes.x && Math.abs(obj.left - r.cx) < thr) obj.set({ left: r.cx })
-      if (axes.y && Math.abs(obj.top - halfH - r.y) < thr) obj.set({ top: r.y + halfH })
+      if (axes.x && Math.abs(obj.left - b.x - r.cx) < thr) obj.set({ left: b.x + r.cx })
+      if (axes.y && Math.abs(obj.top - b.y - halfH - r.y) < thr) obj.set({ top: b.y + r.y + halfH })
       obj.setCoords()
     }
 
     const report = (obj: Tagged | undefined, gesture = true) => {
-      if (!obj?.printId) return
+      if (!obj?.printId || !obj.piece) return
       const next = candidate(obj)
       if (!next) return
       const { id: _id, imageId: _img, ...patch } = next
-      cb.current.dispatch({
-        type: 'update',
-        piece: cb.current.piece,
-        id: obj.printId,
-        patch: { ...patch, zoneId: pickZone(cb.current.piece, next) },
-      }, { gesture })
+      cb.current.dispatch(
+        { type: 'update', piece: obj.piece, id: obj.printId, patch: { ...patch, zoneId: pickZone(obj.piece, next) } },
+        { gesture },
+      )
     }
 
     const onTransform = (e: { target: FabricObject }) => report(e.target as Tagged)
@@ -146,125 +219,273 @@ export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId
     })
     canvas.on('object:modified', (e) => {
       scalingRef.current = false
+      const obj = e.target as Tagged
+      const to = pieceAt(obj.left, obj.top)
+      // Отпустили над другой деталью — принт переходит на неё
+      if (obj.printId && obj.piece && to && to !== obj.piece) {
+        const next = candidate(obj, to)
+        if (next) {
+          const { id: _id, imageId: _img, ...patch } = next
+          const from = obj.piece
+          cb.current.dispatch(
+            { type: 'transfer', from, to, id: obj.printId, patch: { ...patch, zoneId: pickZone(to, next) } },
+            { gesture: true },
+          )
+          obj.piece = to
+          cb.current.onCommit()
+          cb.current.onSelect({ piece: to, id: obj.printId })
+          return
+        }
+      }
       onTransform(e)
       cb.current.onCommit()
     })
 
-    // Зоны печати рисуем поверх выкройки и принтов: рамка, подпись, красная — если принт вылез.
+    // Поверх листа: зоны печати (рамка, подпись, красная — если принт вылез) и подписи деталей.
     canvas.on('after:render', ({ ctx }) => {
-      const { piece: pid, items: list, selectedId: sel, zoneLabel: label } = cb.current
+      const { design: d, selectedId: sel, zoneLabel: label, showZones: zonesOn, activePiece: act, pieceName } = cb.current
       const vpt = canvas.viewportTransform
       const r = canvas.getRetinaScaling()
-      const selectedZone = list.find((i) => i.id === sel)?.zoneId ?? null
+      const sx = (x: number) => vpt[0] * x + vpt[4]
+      const sy = (y: number) => vpt[3] * y + vpt[5]
       ctx.save()
       ctx.setTransform(r, 0, 0, r, 0, 0)
       ctx.font = '500 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
       ctx.textBaseline = 'bottom'
-      // Сначала выделенная или проблемная зона — её подпись важнее; подписи, которые бы наложились, пропускаем.
-      const isBad = (zone: PrintZone) => list.some((i) => i.zoneId === zone.id && zoneOverflowMm(i, zone) > 0)
-      const ordered = zonesForPiece(pid)
-        .map((zone) => ({ zone, bad: isBad(zone), active: zone.id === selectedZone }))
-        .sort((a, b) => Number(b.bad || b.active) - Number(a.bad || a.active))
       const placed: { x: number; y: number; w: number; h: number }[] = []
-      for (const { zone, bad, active } of ordered) {
-        const zr = zoneRect(zone)
-        const x = vpt[0] * zr.x + vpt[4]
-        const y = vpt[3] * zr.y + vpt[5]
-        const w = vpt[0] * zr.w
-        const h = vpt[3] * zr.h
-        const color = bad ? DANGER : active ? ACCENT : GUIDE
-        ctx.strokeStyle = color
-        ctx.lineWidth = bad || active ? 1.5 : 1
-        ctx.setLineDash([4, 4])
-        ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h))
-        if (bad) {
-          ctx.fillStyle = 'rgb(192 57 43 / 0.06)'
-          ctx.fillRect(x, y, w, h)
+      for (const b of layoutRef.current.boxes.values()) {
+        const list = d[b.id]
+        // Подпись детали под ней
+        // На мелком масштабе — шрифт поменьше; не влезает и так — без подписи (название есть на вкладке)
+        ctx.save()
+        const room = (b.w + GAP_X_MM) * vpt[0] - 8
+        const name = pieceName(b.id)
+        for (const size of [14, 12, 10]) {
+          ctx.font = `${b.id === act ? 600 : 500} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
+          if (ctx.measureText(name).width > room) continue
+          ctx.fillStyle = b.id === act ? TEXT : MUTED
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'top'
+          ctx.fillText(name, Math.round(sx(b.x + b.w / 2)), Math.round(sy(b.y + b.h)) + 8)
+          break
         }
-        const text = label(zone, bad || active)
-        const box = { x: Math.round(x), y: Math.round(y) - 18, w: ctx.measureText(text).width, h: 16 }
-        const overlaps = placed.some((q) => box.x < q.x + q.w + 4 && q.x < box.x + box.w + 4 && box.y < q.y + q.h && q.y < box.y + box.h)
-        if (overlaps) continue
-        placed.push(box)
-        ctx.fillStyle = color
-        ctx.fillText(text, box.x, Math.round(y) - 2)
+        ctx.restore()
+        if (!zonesOn) continue
+        const selectedZone = list.find((i) => i.id === sel)?.zoneId ?? null
+        // Сначала выделенная или проблемная зона — её подпись важнее; подписи, которые бы наложились, пропускаем.
+        const isBad = (zone: PrintZone) => list.some((i) => !i.hidden && i.zoneId === zone.id && zoneOverflowMm(i, zone) > 0)
+        const ordered = zonesForPiece(b.id)
+          .map((zone) => ({ zone, bad: isBad(zone), active: zone.id === selectedZone }))
+          .sort((p, q) => Number(q.bad || q.active) - Number(p.bad || p.active))
+        for (const { zone, bad, active } of ordered) {
+          const zr = zoneRect(zone)
+          const x = sx(b.x + zr.x)
+          const y = sy(b.y + zr.y)
+          const w = vpt[0] * zr.w
+          const h = vpt[3] * zr.h
+          const color = bad ? DANGER : active ? ACCENT : GUIDE
+          ctx.strokeStyle = color
+          ctx.lineWidth = bad || active ? 1.5 : 1
+          ctx.setLineDash([4, 4])
+          ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h))
+          if (bad) {
+            ctx.fillStyle = 'rgb(192 57 43 / 0.06)'
+            ctx.fillRect(x, y, w, h)
+          }
+          const text = label(zone, bad || active)
+          const tb = { x: Math.round(x), y: Math.round(y) - 18, w: ctx.measureText(text).width, h: 16 }
+          // Подпись не шире зоны на мелком масштабе — не мусорим
+          if (tb.w > w + 40) continue
+          const overlaps = placed.some((q) => tb.x < q.x + q.w + 4 && q.x < tb.x + tb.w + 4 && tb.y < q.y + q.h && q.y < tb.y + tb.h)
+          if (overlaps) continue
+          placed.push(tb)
+          ctx.fillStyle = color
+          ctx.fillText(text, tb.x, Math.round(y) - 2)
+        }
       }
       ctx.restore()
     })
-    canvas.on('selection:created', (e) => cb.current.onSelect((e.selected[0] as Tagged)?.printId ?? null))
-    canvas.on('selection:updated', (e) => cb.current.onSelect((e.selected[0] as Tagged)?.printId ?? null))
+    canvas.on('selection:created', (e) => select(e.selected[0] as Tagged))
+    canvas.on('selection:updated', (e) => select(e.selected[0] as Tagged))
     canvas.on('selection:cleared', () => cb.current.onSelect(null))
+    function select(o: Tagged | undefined) {
+      cb.current.onSelect(o?.printId && o.piece ? { piece: o.piece, id: o.printId } : null)
+    }
+
+    // Пустое место: нажатие выбирает деталь и снимает выделение, перетаскивание двигает лист.
+    let pan: { x: number; y: number } | null = null
     canvas.on('mouse:down', (e: TPointerEventInfo) => {
-      if (!e.target) cb.current.onSelect(null)
+      if (e.target) return
+      cb.current.onSelect(null)
+      const p = pieceAt(e.scenePoint.x, e.scenePoint.y)
+      if (p) cb.current.onActivatePiece(p)
+      pan = clientPoint(e.e)
+      canvas.setCursor('grabbing')
     })
+    canvas.on('mouse:move', (e: TPointerEventInfo) => {
+      if (!pan || pinch) return
+      const p = clientPoint(e.e)
+      canvas.relativePan(new Point(p.x - pan.x, p.y - pan.y))
+      pan = p
+      targetRef.current = null
+      canvas.requestRenderAll()
+    })
+    canvas.on('mouse:up', () => {
+      pan = null
+    })
+
+    // Колесо мыши (и щипок на тачпаде) — масштаб к курсору
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+      const rect = host.getBoundingClientRect()
+      zoomAt(canvas.getZoom() * Math.pow(0.998, dy), e.clientX - rect.left, e.clientY - rect.top)
+    }
+    host.addEventListener('wheel', onWheel, { passive: false })
+
+    // Два пальца — масштаб и сдвиг. Перехватываем до Fabric, чтобы принт под первым пальцем не ехал.
+    let pinch: { d: number; mid: { x: number; y: number }; z: number; vpt: number[] } | null = null
+    const touchInfo = (e: TouchEvent) => {
+      const rect = host.getBoundingClientRect()
+      const [a, b] = [e.touches[0], e.touches[1]]
+      return {
+        d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+        mid: { x: (a.clientX + b.clientX) / 2 - rect.left, y: (a.clientY + b.clientY) / 2 - rect.top },
+      }
+    }
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length < 2) return
+      e.stopPropagation()
+      pan = null
+      const i = touchInfo(e)
+      pinch = { ...i, z: canvas.getZoom(), vpt: [...canvas.viewportTransform] }
+    }
+    const onTouchMove = (e: TouchEvent) => {
+      if (!pinch || e.touches.length < 2) return
+      e.stopPropagation()
+      e.preventDefault()
+      const i = touchInfo(e)
+      const z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, pinch.z * (i.d / pinch.d)))
+      // точка листа под серединой пальцев в начале остаётся под серединой сейчас
+      const wx = (pinch.mid.x - pinch.vpt[4]) / pinch.z
+      const wy = (pinch.mid.y - pinch.vpt[5]) / pinch.z
+      targetRef.current = null
+      setView(z, i.mid.x - wx * z, i.mid.y - wy * z)
+    }
+    const onTouchEnd = (e: TouchEvent) => {
+      if (pinch && e.touches.length < 2) {
+        pinch = null
+        e.stopPropagation()
+      }
+    }
+    host.addEventListener('touchstart', onTouchStart, { capture: true, passive: true })
+    host.addEventListener('touchmove', onTouchMove, { capture: true, passive: false })
+    host.addEventListener('touchend', onTouchEnd, { capture: true })
+    host.addEventListener('touchcancel', onTouchEnd, { capture: true })
 
     return () => {
       ro.disconnect()
+      host.removeEventListener('wheel', onWheel)
+      host.removeEventListener('touchstart', onTouchStart, { capture: true })
+      host.removeEventListener('touchmove', onTouchMove, { capture: true })
+      host.removeEventListener('touchend', onTouchEnd, { capture: true })
+      host.removeEventListener('touchcancel', onTouchEnd, { capture: true })
       canvasRef.current = null
-      outlineRef.current = null
+      outlinesRef.current = []
+      guidesRef.current = []
       void canvas.dispose()
       host.replaceChildren()
     }
   }, [])
 
-  // Смена детали: контур, центральная линия, опорная точка
+  // Смена изделия: раскладка листа, контуры деталей, центральные линии, опорные точки
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     for (const o of canvas.getObjects()) canvas.remove(o)
-    const p = pieceById(piece)
-    const ref = pieceReference(p)
-    const outline = new Polygon(
-      p.outline.map(([x, y]) => ({ x, y })),
-      {
-        left: 0, top: 0, originX: 'left', originY: 'top',
-        fill: fabricColor, stroke: GUIDE, strokeWidth: 1, strokeUniform: true,
+    layoutRef.current = patternLayout()
+    outlinesRef.current = []
+    guidesRef.current = []
+    for (const b of layoutRef.current.boxes.values()) {
+      const p = pieceById(b.id)
+      const ref = pieceReference(p)
+      const outline = new Polygon(
+        p.outline.map(([x, y]) => ({ x, y })),
+        {
+          left: 0, top: 0, originX: 'left', originY: 'top',
+          fill: fabricColor, stroke: GUIDE, strokeWidth: 1, strokeUniform: true,
+          selectable: false, evented: false, objectCaching: false,
+        },
+      )
+      // Polygon сам сдвигает точки к своему габариту — возвращаем на место
+      const minX = Math.min(...p.outline.map((q) => q[0]))
+      const minY = Math.min(...p.outline.map((q) => q[1]))
+      outline.set({ left: b.x + minX, top: b.y + minY })
+      const centre = new Line([b.x + ref.centreX, b.y, b.x + ref.centreX, b.y + p.heightMm], {
+        stroke: GUIDE, strokeWidth: 1, strokeUniform: true, strokeDashArray: [6, 6],
         selectable: false, evented: false, objectCaching: false,
-      },
-    )
-    // Polygon сам сдвигает точки к своему габариту — возвращаем на место
-    const minX = Math.min(...p.outline.map((q) => q[0]))
-    const minY = Math.min(...p.outline.map((q) => q[1]))
-    outline.set({ left: minX, top: minY })
-    const centre = new Line([ref.centreX, 0, ref.centreX, p.heightMm], {
-      stroke: GUIDE, strokeWidth: 1, strokeUniform: true, strokeDashArray: [6, 6],
-      selectable: false, evented: false, objectCaching: false,
-    })
-    const mark = new Circle({
-      left: ref.centreX, top: ref.topY, originX: 'center', originY: 'center', radius: 4,
-      fill: ACCENT, selectable: false, evented: false,
-    })
-    for (const o of [outline, centre, mark] as Tagged[]) {
-      o.guide = true
-      canvas.add(o)
+      })
+      const mark = new Circle({
+        left: b.x + ref.centreX, top: b.y + ref.topY, originX: 'center', originY: 'center', radius: 4,
+        strokeUniform: true, fill: ACCENT, selectable: false, evented: false,
+      })
+      // Точка — в пикселях экрана, а не в мм
+      mark.set({ radius: 1 }).set({ scaleX: 4, scaleY: 4 })
+      for (const o of [outline, centre, mark] as Tagged[]) {
+        o.guide = true
+        canvas.add(o)
+      }
+      outlinesRef.current.push(outline)
+      guidesRef.current.push(centre, mark)
     }
-    outlineRef.current = outline
-    ;(canvas as Canvas & { fitToHost?: () => void }).fitToHost?.()
+    frameRef.current(targetRef.current && targetRef.current !== 'all' && layoutRef.current.boxes.has(targetRef.current) ? targetRef.current : 'all')
     // eslint-disable-next-line react-hooks/exhaustive-deps -- цвет обновляется отдельным эффектом
-  }, [piece, garmentId])
+  }, [garmentId])
 
   useEffect(() => {
-    outlineRef.current?.set({ fill: fabricColor })
+    for (const o of outlinesRef.current) o.set({ fill: fabricColor })
     canvasRef.current?.requestRenderAll()
-  }, [fabricColor, piece, garmentId])
+  }, [fabricColor, garmentId])
+
+  // Центральные линии и точки — вместе с зонами
+  useEffect(() => {
+    for (const o of guidesRef.current) o.set({ visible: showZones })
+    canvasRef.current?.requestRenderAll()
+  }, [showZones, garmentId])
+
+  // Точка горловины — постоянного размера на экране
+  useEffect(() => {
+    for (const o of guidesRef.current) if (o instanceof Circle) o.set({ scaleX: 4 / zoom, scaleY: 4 / zoom })
+  }, [zoom, garmentId])
+
+  // Приблизить деталь или показать все
+  useEffect(() => {
+    frameRef.current(focus.target)
+  }, [focus.seq]) // eslint-disable-line react-hooks/exhaustive-deps -- только по запросу
 
   // Принты: добавляем/удаляем объекты по списку id; положение берём из состояния,
   // только если объект сейчас не перетаскивают (чтобы не мешать Fabric).
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
+    const boxes = layoutRef.current.boxes
     const existing = new Map<string, FabricImage>()
     for (const o of canvas.getObjects() as Tagged[]) {
       if (o.printId) existing.set(o.printId, o as unknown as FabricImage)
     }
-    const ids = new Set(items.map((it) => it.id))
+    const all: { piece: PrintPieceId; b: PieceBox; it: PrintItem }[] = []
+    for (const piece of PRINT_PIECE_IDS) {
+      const b = boxes.get(piece)
+      if (b) for (const it of design[piece]) all.push({ piece, b, it })
+    }
+    const ids = new Set(all.map((a) => a.it.id))
     for (const [id, o] of existing) {
       if (!ids.has(id)) {
         canvas.remove(o)
         existing.delete(id)
       }
     }
-    for (const it of items) {
+    for (const { piece, b, it } of all) {
       let obj = existing.get(it.id)
       const img = getImage(it.imageId)
       if (!img) continue
@@ -274,13 +495,14 @@ export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId
           lockSkewingX: true, lockSkewingY: true, lockScalingFlip: true,
           borderColor: ACCENT, cornerColor: '#ffffff', cornerStrokeColor: ACCENT,
           transparentCorners: false, cornerSize: 12, touchCornerSize: 32, borderScaleFactor: 1.5,
-          padding: 0,
+          padding: 0, hoverCursor: 'move',
         })
         obj.setControlsVisibility({ mt: false, mb: false, ml: false, mr: false })
         ;(obj as unknown as Tagged).printId = it.id
         canvas.add(obj)
         existing.set(it.id, obj)
       }
+      ;(obj as unknown as Tagged).piece = piece
       // Принт с эффектом показываем уже растрированным (в масштабе экрана точки сольются в «мягкий» тон, в лупе видно детально)
       const wantEl: HTMLImageElement | HTMLCanvasElement = it.effect
         ? (scalingRef.current && obj.getElement() !== img.element
@@ -302,27 +524,29 @@ export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId
         obj.setCoords()
       }
       // Во время перетаскивания состояние и так взято из этого объекта — значения совпадут, и мы его не трогаем.
+      const left = b.x + it.cx
+      const top = b.y + it.cy
       const same =
-        Math.abs(obj.left - it.cx) < 1e-6 &&
-        Math.abs(obj.top - it.cy) < 1e-6 &&
+        Math.abs(obj.left - left) < 1e-6 &&
+        Math.abs(obj.top - top) < 1e-6 &&
         Math.abs(normAngle(obj.angle) - it.angle) < 1e-6 &&
         obj.flipX === !!it.flipX &&
         Math.abs(obj.width * obj.scaleX - it.widthMm) < 1e-6 &&
         Math.abs(obj.height * obj.scaleY - it.heightMm) < 1e-6
       if (!same) {
-        obj.set({ left: it.cx, top: it.cy, angle: it.angle, flipX: !!it.flipX, scaleX: it.widthMm / obj.width, scaleY: it.heightMm / obj.height })
+        obj.set({ left, top, angle: it.angle, flipX: !!it.flipX, scaleX: it.widthMm / obj.width, scaleY: it.heightMm / obj.height })
         obj.setCoords()
       }
       const color = isPrintOk(it) ? ACCENT : DANGER
       obj.set({ borderColor: color, cornerStrokeColor: color, visible: !it.hidden, evented: !it.hidden, selectable: !it.hidden })
     }
-    // Порядок слоёв: последний в списке — сверху
+    // Порядок слоёв: последний в списке детали — сверху
     const objs = canvas.getObjects()
-    const order = items.map((it) => existing.get(it.id)).filter((o): o is FabricImage => !!o)
+    const order = all.map((a) => existing.get(a.it.id)).filter((o): o is FabricImage => !!o)
     const pos = order.map((o) => objs.indexOf(o))
     if (pos.some((p, i) => i > 0 && p < pos[i - 1])) order.forEach((o) => canvas.bringObjectToFront(o))
     canvas.requestRenderAll()
-  }, [items, piece, garmentId])
+  }, [design, garmentId])
 
   // Выделение из состояния (например, сброс после удаления)
   useEffect(() => {
@@ -334,9 +558,44 @@ export function PatternEditor({ piece, garmentId, items, fabricColor, selectedId
     if (target) canvas.setActiveObject(target)
     else canvas.discardActiveObject()
     canvas.requestRenderAll()
-  }, [selectedId, items])
+  }, [selectedId, design])
 
-  return <div className="editor-canvas" ref={hostRef} data-tour="editor" />
+  // Подпись текущей детали и зоны перерисовываются при смене выделения и детали
+  useEffect(() => {
+    canvasRef.current?.requestRenderAll()
+  }, [activePiece, showZones])
+
+  return (
+    <div className="editor-stage">
+      <div className="editor-canvas" ref={hostRef} data-tour="editor" />
+      <div className="editor-zoom" role="toolbar" aria-label={t.zoomLabel}>
+        <button type="button" className="icon-button" onClick={() => zoomRef.current(1 / ZOOM_STEP)} aria-label={t.zoomOut} title={t.zoomOut}>
+          <span aria-hidden="true" className="icon-text">−</span>
+        </button>
+        <span className="zoom-value" aria-live="polite">{Math.round((zoom / PX_PER_MM) * 100)}%</span>
+        <button type="button" className="icon-button" onClick={() => zoomRef.current(ZOOM_STEP)} aria-label={t.zoomIn} title={t.zoomIn}>
+          <span aria-hidden="true" className="icon-text">+</span>
+        </button>
+        <span className="zoom-sep" aria-hidden="true" />
+        <button type="button" className="zoom-text" onClick={() => frameRef.current('all')} title={t.zoomFitTitle}>
+          {t.zoomFit}
+        </button>
+        <span className="zoom-sep" aria-hidden="true" />
+        <button type="button" className="zoom-text" aria-pressed={showZones} onClick={() => setShowZones((v) => !v)} title={t.zonesToggleTitle}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="2.5" y="2.5" width="11" height="11" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.5 2" />
+          </svg>
+          {t.zonesToggle}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function clientPoint(e: Event) {
+  const te = e as TouchEvent
+  const p = te.touches?.[0] ?? te.changedTouches?.[0] ?? (e as MouseEvent)
+  return { x: p.clientX, y: p.clientY }
 }
 
 function normAngle(a: number) {

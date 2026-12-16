@@ -709,6 +709,85 @@ h2 {
   overflow: hidden;
 }
 
+.editor-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Масштаб листа: снизу по центру поверх выкройки */
+.editor-zoom {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-3);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: calc(100% - 2 * var(--space-3));
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--control-radius) + var(--space-1));
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+  white-space: nowrap;
+}
+.zoom-value {
+  min-width: 48px;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.zoom-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--space-1);
+  background: var(--border);
+}
+.zoom-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.zoom-text:hover {
+  background: var(--bg);
+}
+.zoom-text[aria-pressed='false'] {
+  color: var(--text-muted);
+}
+.zoom-text[aria-pressed='true'] svg {
+  color: var(--focus);
+}
+.zoom-text:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.is-secondary .editor-zoom {
+  display: none;
+}
+@media (pointer: coarse) {
+  .editor-zoom .icon-button,
+  .zoom-text {
+    height: 40px;
+  }
+  .editor-zoom .icon-button {
+    width: 40px;
+  }
+}
+
 .editor-hint {
   flex: none;
   padding: 0 var(--space-3) var(--space-2);
@@ -1421,4 +1500,9 @@ h2 {
   flex: none;
   border: 1px solid var(--border);
   font-weight: 600;
+}
+@media (max-width: 479.98px) {
+  .zoom-value {
+    display: none;
+  }
 }
