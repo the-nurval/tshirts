@@ -483,7 +483,6 @@ export function Viewer3D({ color, garmentId, design, drag, corner }: {
         </button>
       </div>
       {hoverLabel}
-      <div className="viewer-hint">{t.viewerHint}</div>
     </div>
   )
 }

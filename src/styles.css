@@ -573,23 +573,6 @@ h2 {
   touch-action: none; /* жесты пальцем уходят в 3D, а не в прокрутку страницы */
 }
 
-.viewer-hint {
-  position: absolute;
-  left: 50%;
-  bottom: var(--space-3);
-  transform: translateX(-50%);
-  padding: var(--space-1) var(--space-3);
-  border-radius: 999px;
-  background: var(--pill-bg);
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--text-muted);
-  text-align: center;
-  width: max-content;
-  max-width: calc(100% - var(--space-8));
-  pointer-events: none;
-}
-
 .viewer-overlay {
   position: absolute;
   inset: 0;
@@ -1569,11 +1552,11 @@ h2 {
   }
 }
 
-/* «Сбросить вид» — снизу по центру, над подсказкой */
+/* «Сбросить вид» — снизу по центру */
 .viewer-reset {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--space-3) + 40px + var(--space-2));
+  bottom: var(--space-3);
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;

@@ -86,7 +86,6 @@ export const ru = {
   cameraRight: 'Правый бок',
   cameraLeftTitle: 'Со стороны левого рукава',
   cameraRightTitle: 'Со стороны правого рукава',
-  viewerHint: 'Вращайте мышью или пальцем. Принт можно тянуть прямо на изделии',
   editorLabel: 'Выкройка',
   pieceFront: 'Перед',
   pieceBack: 'Спинка',
