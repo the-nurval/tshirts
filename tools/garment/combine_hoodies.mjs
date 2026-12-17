@@ -1,16 +1,19 @@
 // Толстовки, собранные из двух моделей CLO (после build.sh, все размеры):
 //  • мужская без молнии — перед, боковые вставки, карман и нижняя резинка от мужской без молнии,
-//    спинка, рукава, манжеты и капюшон (лежачий) — от мужской на молнии;
+//    спинка, рукава, манжеты и капюшон (лежачий) — от мужской на молнии; швы между ними сшиваются
+//    (weld_seams.mjs);
 //  • женская на молнии — женская без молнии (тот же крой и капюшон) с молнией по центру переда.
 // Выкройки (src/config/garments) собираются так же: каждая деталь — из той модели, откуда её сетка,
 // поэтому развёртка принта на 3D совпадает с выкройкой.
-// Запуск: node tools/garment/combine_hoodies.mjs  (читает и пишет public/models и src/config/garments;
-// повторный запуск даёт тот же результат).
+// Запуск: node tools/garment/combine_hoodies.mjs  (читает и пишет public/models и src/config/garments).
+// Мужская без молнии читается из public/models/hoodie_men_*.glb и туда же пишется, поэтому скрипт
+// запускается на свежих моделях после сборки (build.sh), а не повторно.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'
 import { quantize, reorder } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
+import { weldSeams } from './weld_seams.mjs'
 
 const MODELS = 'public/models'
 const CONFIGS = 'src/config/garments'
@@ -60,6 +63,10 @@ const MEN_FROM_PLAIN = ['front', 'side_left', 'side_right', 'pocket', 'hem_rib']
 for (const s of SIZES) {
   const base = await io.read(`${MODELS}/hoodie_zip_men_${s}.glb`)
   const donor = await io.read(`${MODELS}/hoodie_men_${s}.glb`)
+  const zipFrontPrim = base.getRoot().listMeshes().find((m) => m.getName() === 'front').listPrimitives()[0]
+  const zipFront = { I: Array.from(zipFrontPrim.getIndices().getArray()), P: [] }
+  const zpos = zipFrontPrim.getAttribute('POSITION')
+  for (let i = 0; i < zpos.getCount(); i++) zipFront.P.push(zpos.getElement(i, [0, 0, 0]))
   removeNodes(base, [...MEN_FROM_PLAIN, 'zip', 'zip_pull'])
   for (const mesh of donor.getRoot().listMeshes()) {
     if (!MEN_FROM_PLAIN.includes(mesh.getName())) continue
@@ -72,6 +79,8 @@ for (const s of SIZES) {
     )
     addMesh(base, mesh.getName(), attrs, p.getIndices().getArray().slice())
   }
+  weldSeams(base, zipFront)
+  weldSeams(base, zipFront, { fill: true })
   await save(base, `${MODELS}/hoodie_men_${s}.glb`)
 
   const zipCfg = readJson(`${CONFIGS}/hoodie_zip_men_${s}.json`)
@@ -87,7 +96,7 @@ for (const s of SIZES) {
     measurements: { ...plainCfg.measurements, comment: 'Модель собрана из двух образцов CLO (tools/garment/combine_hoodies.mjs): перед, бока, карман и резинка — от толстовки без молнии, остальное — от толстовки на молнии.' },
     pieces,
   })
-  console.log(`hoodie_men_${s}: перед без молнии + капюшон от толстовки на молнии`)
+  console.log(`hoodie_men_${s}: перед без молнии + капюшон от толстовки на молнии, швы сшиты`)
 }
 
 // ---------- Женская на молнии
