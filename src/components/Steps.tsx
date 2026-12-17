@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useT } from '../i18n'
 import { STEPS, type Step } from '../editor/prefs'
 
-export type View = '3d' | 'pattern'
+export type View = 'pattern' | 'split' | '3d'
 
 export function useStepName() {
   const t = useT()
@@ -36,14 +36,14 @@ export function Stepper({ value, onChange }: { value: Step; onChange: (s: Step) 
   )
 }
 
-/** 3D или выкройка — что показывать крупно (телефон и планшет). */
+/** Что показывать: лекало, лекало и 3D рядом, или 3D. На телефоне «Вместе» нет — экран узкий. */
 export function ViewSwitch({ value, onChange }: { value: View; onChange: (v: View) => void }) {
   const t = useT()
   return (
     <div className="segmented view-switch" role="group" aria-label={t.viewSwitch}>
-      {(['3d', 'pattern'] as const).map((v) => (
-        <button key={v} type="button" className="segment" aria-pressed={v === value} onClick={() => onChange(v)}>
-          {v === '3d' ? t.view3d : t.viewPattern}
+      {(['pattern', 'split', '3d'] as const).map((v) => (
+        <button key={v} type="button" className={`segment view-${v}`} aria-pressed={v === value} onClick={() => onChange(v)}>
+          {{ pattern: t.viewPattern, split: t.viewSplit, '3d': t.view3d }[v]}
         </button>
       ))}
     </div>

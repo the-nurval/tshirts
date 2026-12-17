@@ -168,8 +168,11 @@ function sideOf(tshirt: THREE.Object3D, centre: THREE.Vector3, id: string) {
 }
 
 export type CameraView = 'front' | 'back' | 'left' | 'right'
-/** Запрос на поворот камеры; n меняется при каждом нажатии, чтобы повтор той же кнопки тоже срабатывал. */
-type ViewRequest = { view: CameraView; n: number }
+/** Запрос на поворот камеры; n меняется при каждом нажатии, чтобы повтор той же кнопки тоже срабатывал.
+ *  reset — вид как при открытии: спереди, изделие целиком в кадре. */
+type ViewRequest = { view: CameraView | 'reset'; n: number }
+/** Запас вокруг изделия при «Сбросить вид» — как у Bounds при открытии. */
+const FIT_MARGIN = 1.32
 
 /**
  * Плавный поворот камеры к ракурсу: камера обходит изделие по кругу на прежнем расстоянии
@@ -180,7 +183,9 @@ function CameraViews({ request }: { request: ViewRequest | null }) {
   const controls = useThree((s) => s.controls) as unknown as
     | (THREE.EventDispatcher<{ start: object }> & { target: THREE.Vector3; update: () => void })
     | null
-  const goal = useRef<{ azimuth: number; polar: number } | null>(null)
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
+  const size = useThree((s) => s.size)
+  const goal = useRef<{ azimuth: number; polar: number; radius?: number; target?: THREE.Vector3 } | null>(null)
   useEffect(() => {
     if (!controls) return
     const stop = () => (goal.current = null)
@@ -192,30 +197,45 @@ function CameraViews({ request }: { request: ViewRequest | null }) {
     const tshirt = scene.getObjectByName('tshirt')
     let azimuth = 0
     if (request.view === 'back') azimuth = Math.PI
-    else if (request.view !== 'front' && tshirt) {
+    else if ((request.view === 'left' || request.view === 'right') && tshirt) {
       const centre = new THREE.Box3().setFromObject(tshirt).getCenter(new THREE.Vector3())
       azimuth = (sideOf(tshirt, centre, request.view === 'left' ? 'sleeve_left' : 'sleeve_right') * Math.PI) / 2
     }
     // Высота взгляда — как у камеры при открытии
     goal.current = { azimuth, polar: Math.atan2(2.4, 0.1) }
-  }, [request, scene])
+    if (request.view === 'reset' && tshirt) {
+      // Изделие целиком в кадре: расстояние по высоте и ширине кадра
+      const box = new THREE.Box3().setFromObject(tshirt)
+      const dim = box.getSize(new THREE.Vector3())
+      const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+      const aspect = size.width / Math.max(1, size.height)
+      const radius = FIT_MARGIN * Math.max(dim.y / 2 / tan, dim.x / 2 / (tan * aspect)) + dim.z / 2
+      goal.current = { ...goal.current, radius, target: box.getCenter(new THREE.Vector3()) }
+    }
+  }, [request, scene, camera, size])
   useFrame((state, delta) => {
     const g = goal.current
     if (!g || !controls) return
+    const k = 1 - Math.exp(-delta * 8)
+    const dT = g.target ? g.target.clone().sub(controls.target) : new THREE.Vector3()
     const off = state.camera.position.clone().sub(controls.target)
     const sph = new THREE.Spherical().setFromVector3(off)
     // Кратчайший путь по кругу
     let dA = g.azimuth - sph.theta
     dA = Math.atan2(Math.sin(dA), Math.cos(dA))
     const dP = g.polar - sph.phi
-    const k = 1 - Math.exp(-delta * 8)
-    if (Math.abs(dA) < 0.002 && Math.abs(dP) < 0.002) {
+    const dR = g.radius ? g.radius - sph.radius : 0
+    if (Math.abs(dA) < 0.002 && Math.abs(dP) < 0.002 && Math.abs(dR) < 0.002 && dT.length() < 0.001) {
       sph.theta = g.azimuth
       sph.phi = g.polar
+      if (g.radius) sph.radius = g.radius
+      if (g.target) controls.target.copy(g.target)
       goal.current = null
     } else {
       sph.theta += dA * k
       sph.phi += dP * k
+      sph.radius += dR * k
+      controls.target.add(dT.multiplyScalar(k))
     }
     state.camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph))
     state.camera.lookAt(controls.target)
@@ -448,6 +468,12 @@ export function Viewer3D({ color, garmentId, design, drag }: {
           </button>
         ))}
       </div>
+      <button type="button" className="button button-small viewer-reset" onClick={() => setViewRequest((r) => ({ view: 'reset', n: (r?.n ?? 0) + 1 }))}>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {t.cameraReset}
+      </button>
       <button type="button" data-tour="zones" className="chip viewer-zones" aria-pressed={zones} onClick={() => setZones((v) => !v)}>
         {t.viewerZones}
       </button>

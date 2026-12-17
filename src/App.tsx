@@ -57,8 +57,7 @@ const NUDGE_BIG_MM = 10
 
 const savedPrefs = loadPrefs()
 
-/** Что показывать крупно на каждом шаге (телефон и планшет). */
-const STEP_VIEW: Record<Step, View> = { garment: '3d', print: 'pattern', order: '3d' }
+const PHONE = '(max-width: 767.98px)'
 /** Панель снизу на телефоне: раскрыта ли на шаге сразу. На шаге «Принт» важнее выкройка. */
 const STEP_SHEET: Record<Step, boolean> = { garment: true, print: false, order: true }
 const UPLOAD_INPUT_ID = 'print-upload'
@@ -70,7 +69,15 @@ export function App() {
   const t = useT()
   const stepName = useStepName()
   const [step, setStepState] = useState<Step>(startStep)
-  const [view, setView] = useState<View>(STEP_VIEW[startStep])
+  /** Режим рабочей области: на большом экране — лекало и 3D рядом, на телефоне и планшете сразу 3D. */
+  const [view, setView] = useState<View>(() => (window.matchMedia('(min-width: 1200px)').matches ? 'split' : '3d'))
+  // Повернули планшет или сузили окно до телефона — «Вместе» не помещается, оставляем 3D
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE)
+    const onChange = () => mq.matches && setView((v) => (v === 'split' ? '3d' : v))
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
   const [sheetOpen, setSheetOpen] = useState(STEP_SHEET[startStep])
   /** Дизайн по QR-коду: открывается, открыт или не открылся (сообщение поверх 3D и выкройки). */
   const [shared, setShared] = useState<'loading' | 'opened' | 'failed' | null>(sharedId ? 'loading' : null)
@@ -82,7 +89,7 @@ export function App() {
   const design = history.present
   const [piece, setPiece] = useState<PrintPieceId>('front')
   /** Лист выкройки: на телефоне сразу крупно текущая деталь, на большом экране — все детали. */
-  const [focus, setFocus] = useState<PatternFocus>(() => ({ target: window.matchMedia('(max-width: 767.98px)').matches ? 'front' : 'all', seq: 0 }))
+  const [focus, setFocus] = useState<PatternFocus>(() => ({ target: window.matchMedia(PHONE).matches ? 'front' : 'all', seq: 0 }))
   const pieceName = usePieceName()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [garmentId, setGarmentId] = useState(DEFAULT_GARMENT_ID)
@@ -174,7 +181,6 @@ export function App() {
 
   const setStep = (s: Step) => {
     setStepState(s)
-    setView(STEP_VIEW[s])
     setSheetOpen(STEP_SHEET[s])
   }
   const stepIndex = STEPS.indexOf(step)
@@ -487,8 +493,7 @@ export function App() {
     Object.entries(design).map(([k, v]) => [k, v.some((it) => !it.hidden && !isPrintOk(it))]),
   ) as Record<PrintPieceId, boolean>
 
-  const secondary: View = view === '3d' ? 'pattern' : '3d'
-  const paneClass = (v: View) => (v === view ? 'is-main' : 'is-secondary')
+  const paneClass = (v: View) => (v === view || view === 'split' ? 'is-main' : 'is-secondary')
 
   return (
     <div className="app">
@@ -578,7 +583,7 @@ export function App() {
           )}
         </div>
       </aside>
-      <div className="work">
+      <div className="work" data-view={view}>
         {shared && (
           <div className={`share-notice notice${shared === 'failed' ? ' is-error' : ''}`} role="status">
             <span>{{ loading: t.sharedLoading, opened: t.sharedOpened, failed: t.sharedFailed }[shared]}</span>
@@ -621,7 +626,6 @@ export function App() {
             {t.editorHint}
             <span className="only-keyboard">{t.editorHintKeys}</span>
           </div>
-          {secondary === 'pattern' && <button type="button" className="pip-cover" onClick={() => setView('pattern')} aria-label={t.swapViews} />}
         </section>
         <main className={`stage ${paneClass('3d')}`}>
           <Viewer3D
@@ -641,7 +645,6 @@ export function App() {
               onEnd: commit,
             }}
           />
-          {secondary === '3d' && <button type="button" className="pip-cover" onClick={() => setView('3d')} aria-label={t.swapViews} />}
         </main>
       </div>
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
