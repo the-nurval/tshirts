@@ -1,10 +1,13 @@
 import { createContext, useContext } from 'react'
+
 import { ru, type Dict } from './ru'
 
 export const dictionaries: Record<string, Dict> = { ru }
 export type Locale = keyof typeof dictionaries
 
 export const LocaleContext = createContext<Locale>('ru')
+/** Сменить язык (настройки). */
+export const SetLocaleContext = createContext<(l: Locale) => void>(() => {})
 
 /** Словарь текущего языка: const t = useT(); t.fabricColor */
 export function useT(): Dict {

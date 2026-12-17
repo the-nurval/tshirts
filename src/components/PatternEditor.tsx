@@ -37,8 +37,9 @@ type Rect = { x: number; y: number; w: number; h: number }
 const ACCENT = '#2f6fed'
 const DANGER = '#c0392b'
 const GUIDE = '#9a9a94'
-const TEXT = '#1c1c1a'
-const MUTED = '#6b6b66'
+/** Цвет из темы страницы (подписи деталей светлые на тёмной теме). */
+const cssColor = (name: string, fallback: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
 /** Радиус «магнита» к центру и верху зоны, в пикселях экрана. */
 const SNAP_PX = 10
 /** Поля при «вписать»: по краям и снизу (там панель масштаба), px. */
@@ -253,6 +254,8 @@ export function PatternEditor(props: Props) {
       ctx.font = '500 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
       ctx.textBaseline = 'bottom'
       const placed: { x: number; y: number; w: number; h: number }[] = []
+      const TEXT = cssColor('--text', '#1c1c1a')
+      const MUTED = cssColor('--text-muted', '#6b6b66')
       for (const b of layoutRef.current.boxes.values()) {
         const list = d[b.id]
         // Подпись детали под ней
@@ -343,6 +346,12 @@ export function PatternEditor(props: Props) {
     }
     host.addEventListener('wheel', onWheel, { passive: false })
 
+    // Сменилась тема — подписи деталей перерисовать её цветом
+    const repaint = () => canvas.requestRenderAll()
+    const dark = window.matchMedia('(prefers-color-scheme: dark)')
+    dark.addEventListener('change', repaint)
+    window.addEventListener('themechange', repaint)
+
     // Два пальца — масштаб и сдвиг. Перехватываем до Fabric, чтобы принт под первым пальцем не ехал.
     let pinch: { d: number; mid: { x: number; y: number }; z: number; vpt: number[] } | null = null
     const touchInfo = (e: TouchEvent) => {
@@ -386,6 +395,8 @@ export function PatternEditor(props: Props) {
     return () => {
       ro.disconnect()
       host.removeEventListener('wheel', onWheel)
+      dark.removeEventListener('change', repaint)
+      window.removeEventListener('themechange', repaint)
       host.removeEventListener('touchstart', onTouchStart, { capture: true })
       host.removeEventListener('touchmove', onTouchMove, { capture: true })
       host.removeEventListener('touchend', onTouchEnd, { capture: true })

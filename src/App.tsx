@@ -9,6 +9,7 @@ import { GarmentPicker } from './components/GarmentPicker'
 import { GarmentSelect } from './components/GarmentSelect'
 import { EditorToolbar } from './components/EditorToolbar'
 import { ShortcutsDialog } from './components/ShortcutsDialog'
+import { SettingsDialog } from './components/SettingsDialog'
 import { Tour, tourSeen } from './components/Tour'
 import { NewOrderDialog, Stepper, ViewSwitch, useStepName, type View } from './components/Steps'
 import {
@@ -100,6 +101,7 @@ export function App() {
   /** С какой футболки перенесены принты — пока показываем кнопку «Масштабировать принт» */
   const [scaleFrom, setScaleFrom] = useState<string | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   /** Обучалка: для какого шага показана (сама открывается один раз на шаг) */
   const [tour, setTour] = useState<Step | null>(null)
   /** Скопированный принт (Ctrl+C) и деталь, с которой его взяли. */
@@ -514,6 +516,12 @@ export function App() {
         <button type="button" className="icon-button tour-button" onClick={() => setTour(step)} title={t.tourReplay} aria-label={t.tourReplay}>
           <span aria-hidden="true" className="icon-text">?</span>
         </button>
+        <button type="button" className="icon-button tour-button" onClick={() => setSettingsOpen(true)} title={t.settings} aria-label={t.settings}>
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        </button>
         <button type="button" className="button new-order" onClick={() => setNewOrderOpen(true)} title={t.newOrder}>
           <span className="new-order-text">{t.newOrder}</span>
           <span className="new-order-icon icon-text" aria-hidden="true">+</span>
@@ -667,6 +675,7 @@ export function App() {
         </main>
       </div>
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {tour && <Tour key={tour} step={tour} onOpenSheet={() => setSheetOpen(true)} onClose={() => setTour(null)} />}
       {newOrderOpen && <NewOrderDialog onConfirm={startNewOrder} onClose={() => setNewOrderOpen(false)} />}
     </div>

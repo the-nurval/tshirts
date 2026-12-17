@@ -9,7 +9,14 @@ export interface Prefs {
   fabricColor?: string
   orderName?: string
   step?: Step
+  /** Тема: как в системе, светлая или тёмная. */
+  theme?: Theme
+  /** Язык интерфейса. */
+  locale?: string
 }
+
+export type Theme = 'system' | 'light' | 'dark'
+export const THEMES: Theme[] = ['system', 'light', 'dark']
 
 const KEY = 'tshirt-prefs-v1'
 
@@ -21,6 +28,8 @@ export function loadPrefs(): Prefs {
       fabricColor: typeof raw.fabricColor === 'string' && /^#[0-9a-f]{6}$/i.test(raw.fabricColor) ? raw.fabricColor : undefined,
       orderName: typeof raw.orderName === 'string' ? raw.orderName.slice(0, 60) : undefined,
       step: STEPS.includes(raw.step as Step) ? raw.step : undefined,
+      theme: THEMES.includes(raw.theme as Theme) ? raw.theme : undefined,
+      locale: typeof raw.locale === 'string' ? raw.locale : undefined,
     }
   } catch {
     return {}
