@@ -97,6 +97,24 @@ export function designReducer(state: Design, action: DesignAction): Design {
   }
 }
 
+const NONE: PrintItem[] = []
+
+/**
+ * Принты только с деталей текущего изделия. Принты с деталей, которых у изделия нет (капюшон на футболке),
+ * лежат в дизайне спрятанными и вернутся, когда снова выберут изделие с такой деталью.
+ */
+export function garmentDesign(design: Design): Design {
+  const out = {} as Design
+  for (const id of PRINT_PIECE_IDS) out[id] = hasPiece(id) ? design[id] : NONE
+  return out
+}
+
+/** Сколько принтов спрятано из-за смены изделия и с каких деталей. */
+export function parkedPrints(design: Design) {
+  const pieces = PRINT_PIECE_IDS.filter((id) => !hasPiece(id) && design[id].length > 0)
+  return { count: pieces.reduce((n, id) => n + design[id].length, 0), pieces }
+}
+
 /** Дизайн без скрытых принтов — то, что идёт в печать, мокап и ссылку. */
 export function visibleDesign(design: Design): Design {
   const out = {} as Design

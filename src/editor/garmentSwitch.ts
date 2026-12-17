@@ -6,20 +6,19 @@ function ref(g: GarmentConfig, id: PrintPieceId) {
 }
 
 /**
- * Перенос принтов на другую футболку: размер в мм и отступы от горловины (верха рукава) и от центра
+ * Перенос принтов на другое изделие: размер в мм и отступы от горловины (верха рукава) и от центра
  * сохраняются — так печатают одним файлом на все размеры.
+ * Детали нет на новом изделии (капюшон на футболке) — её принты прячутся: хранятся отступами от опорной
+ * точки и встают на место, когда снова выберут изделие с этой деталью.
  */
 export function moveDesignToGarment(design: Design, from: GarmentConfig, to: GarmentConfig): Design {
   const out = { ...design }
   for (const id of PRINT_PIECE_IDS) {
-    // детали нет на новом изделии (капюшон) — принты с неё не переносятся
-    if (!hasPiece(id, to)) {
-      out[id] = []
-      continue
-    }
-    if (!hasPiece(id, from)) continue
-    const a = ref(from, id)
-    const b = ref(to, id)
+    const onFrom = hasPiece(id, from)
+    const onTo = hasPiece(id, to)
+    if (!onFrom && !onTo) continue
+    const a = onFrom ? ref(from, id) : { centreX: 0, topY: 0 }
+    const b = onTo ? ref(to, id) : { centreX: 0, topY: 0 }
     const dx = b.centreX - a.centreX
     const dy = b.topY - a.topY
     out[id] = design[id].map((it) => ({ ...it, cx: it.cx + dx, cy: it.cy + dy }))

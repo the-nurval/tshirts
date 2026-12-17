@@ -6,6 +6,7 @@ import { PieceTabs, usePieceName } from './components/PieceTabs'
 import { PrintPanel } from './components/PrintPanel'
 import { ExportPanel } from './components/ExportPanel'
 import { GarmentPicker } from './components/GarmentPicker'
+import { GarmentSelect } from './components/GarmentSelect'
 import { EditorToolbar } from './components/EditorToolbar'
 import { ShortcutsDialog } from './components/ShortcutsDialog'
 import { Tour, tourSeen } from './components/Tour'
@@ -26,7 +27,9 @@ import { DEFAULT_MM_PER_PX, DEFAULT_TEXT, type TextSpec } from './editor/text'
 import { buildTextImage, textPxSize } from './editor/textImage'
 import {
   emptyDesign,
+  garmentDesign,
   hasPiece,
+  parkedPrints,
   hiddenCount,
   newId,
   pieceById,
@@ -121,13 +124,19 @@ export function App() {
   const canUndo = history.past.length > 0 || history.gestureStart !== null
   const canRedo = history.future.length > 0
 
+  /** Принты на деталях текущего изделия (спрятанные при смене изделия — не показываем и не печатаем). */
+  const onGarment = garmentDesign(design)
   const prevDesign = useRef<Design | null>(null)
   useEffect(() => {
-    updatePrintTextures(design, prevDesign.current)
-    prevDesign.current = design
-  }, [design])
+    updatePrintTextures(onGarment, prevDesign.current)
+    prevDesign.current = onGarment
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onGarment считается из design и изделия
+  }, [design, garmentId])
+  /** Плашка «Спрятано принтов» после смены изделия. */
+  const [parkedShown, setParkedShown] = useState(false)
+  const parked = parkedPrints(design)
 
-  const hasPrints = Object.values(design).some((list) => list.length > 0)
+  const hasPrints = Object.values(onGarment).some((list) => list.length > 0)
 
   const changeGarment = async (product: GarmentProduct, kind: GarmentKind, size: GarmentSize) => {
     const id = resolveGarmentId(product, kind, size)
@@ -142,6 +151,7 @@ export function App() {
       prevDesign.current = null
       // Смена футболки шагом отмены не считается: переносим на новую футболку и всю историю.
       historyDispatch({ type: 'map', fn: (d) => moveDesignToGarment(d, from, to) })
+      setParkedShown(true)
       // у нового изделия нет открытой детали (капюшон) — открываем перед
       if (!hasPiece(piece, to)) {
         setPiece('front')
@@ -561,7 +571,7 @@ export function App() {
               inputId={UPLOAD_INPUT_ID}
             />
           )}
-          {step === 'order' && <ExportPanel key={orderKey} design={visibleDesign(design)} hiddenCount={hiddenCount(design)} fabricColor={fabricColor} garmentId={garmentId} />}
+          {step === 'order' && <ExportPanel key={orderKey} design={visibleDesign(onGarment)} hiddenCount={hiddenCount(onGarment)} fabricColor={fabricColor} garmentId={garmentId} />}
         </div>
         <div className="panel-nav">
           {step === 'print' && (
@@ -584,6 +594,14 @@ export function App() {
         </div>
       </aside>
       <div className="work" data-view={view}>
+        {parkedShown && parked.count > 0 && !shared && (
+          <div className="share-notice parked-notice notice" role="status">
+            <span>{fmt(t.parkedNotice, { n: parked.count, pieces: parked.pieces.map((p) => pieceName(p).toLowerCase()).join(', ') })}</span>
+            <button type="button" className="icon-button" onClick={() => setParkedShown(false)} aria-label={t.close}>
+              <span aria-hidden="true" className="icon-text">×</span>
+            </button>
+          </div>
+        )}
         {shared && (
           <div className={`share-notice notice${shared === 'failed' ? ' is-error' : ''}`} role="status">
             <span>{{ loading: t.sharedLoading, opened: t.sharedOpened, failed: t.sharedFailed }[shared]}</span>
@@ -598,7 +616,7 @@ export function App() {
           <PieceTabs value={piece} onChange={changePiece} counts={counts} problems={problems} />
           <div className="editor-body">
             <PatternEditor
-              design={design}
+              design={onGarment}
               garmentId={garmentId}
               fabricColor={fabricColor}
               selectedId={selectedId}
@@ -631,7 +649,8 @@ export function App() {
           <Viewer3D
             color={fabricColor}
             garmentId={garmentId}
-            design={design}
+            design={onGarment}
+            corner={<GarmentSelect currentId={garmentId} loading={garmentLoading} onChange={changeGarment} />}
             drag={{
               onPick: (p, id) => {
                 setPiece(p)

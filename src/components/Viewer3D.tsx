@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   Bounds,
@@ -339,11 +339,13 @@ function LoadingFlag({ onChange }: { onChange: (loading: boolean) => void }) {
   return null
 }
 
-export function Viewer3D({ color, garmentId, design, drag }: {
+export function Viewer3D({ color, garmentId, design, drag, corner }: {
   color: string
   garmentId: string
   design: Design
   drag: PrintDragHandlers
+  /** Над кнопкой зон в правом верхнем углу (список изделий). */
+  corner?: ReactNode
 }) {
   const t = useT()
   const [zones, setZones] = useState(false)
@@ -474,9 +476,12 @@ export function Viewer3D({ color, garmentId, design, drag }: {
         </svg>
         {t.cameraReset}
       </button>
-      <button type="button" data-tour="zones" className="chip viewer-zones" aria-pressed={zones} onClick={() => setZones((v) => !v)}>
-        {t.viewerZones}
-      </button>
+      <div className="viewer-corner">
+        {corner}
+        <button type="button" data-tour="zones" className="chip viewer-zones" aria-pressed={zones} onClick={() => setZones((v) => !v)}>
+          {t.viewerZones}
+        </button>
+      </div>
       {hoverLabel}
       <div className="viewer-hint">{t.viewerHint}</div>
     </div>

@@ -71,6 +71,8 @@ export const ru = {
   viewerZones: 'Зоны печати',
   cameraViews: 'Ракурс',
   cameraReset: 'Сбросить вид',
+  garmentSwitch: 'Изделие',
+  parkedNotice: 'Спрятано принтов: {n} — у этого изделия нет: {pieces}. Они вернутся, если снова выбрать изделие с этими деталями.',
   cameraFront: 'Перед',
   cameraBack: 'Спина',
   cameraLeft: 'Левый бок',
