@@ -258,20 +258,20 @@
       "id": "hood_left",
       "piece": "hood_left",
       "nameKey": "zoneHood",
-      "widthMm": 150,
-      "heightMm": 150,
+      "widthMm": 180,
+      "heightMm": 180,
       "offsetXMm": 0,
-      "topFromRefMm": 70,
+      "topFromRefMm": 80,
       "default": true
     },
     {
       "id": "hood_right",
       "piece": "hood_right",
       "nameKey": "zoneHood",
-      "widthMm": 150,
-      "heightMm": 150,
+      "widthMm": 180,
+      "heightMm": 180,
       "offsetXMm": 0,
-      "topFromRefMm": 70,
+      "topFromRefMm": 80,
       "default": true
     }
   ],
@@ -515,70 +515,65 @@
       "id": "left_chest",
       "piece": "front",
       "nameKey": "zoneLeftChest",
-      "widthMm": 90,
-      "heightMm": 90,
+      "widthMm": 100,
+      "heightMm": 100,
       "offsetXMm": 100,
-      "topFromRefMm": 50,
+      "topFromRefMm": 60,
       "default": true
     },
     {
       "id": "right_chest",
       "piece": "front",
       "nameKey": "zoneRightChest",
-      "widthMm": 90,
-      "heightMm": 90,
+      "widthMm": 100,
+      "heightMm": 100,
       "offsetXMm": -100,
-      "topFromRefMm": 50
+      "topFromRefMm": 60
     },
     {
       "id": "back",
       "piece": "back",
       "nameKey": "zoneBack",
-      "widthMm": 280,
-      "heightMm": 340,
+      "widthMm": 300,
+      "heightMm": 380,
       "offsetXMm": 0,
-      "topFromRefMm": 90,
-      "default": true
+      "topFromRefMm": 100
     },
     {
       "id": "sleeve_left",
       "piece": "sleeve_left",
       "nameKey": "zoneSleeve",
-      "widthMm": 80,
-      "heightMm": 300,
+      "widthMm": 90,
+      "heightMm": 340,
       "offsetXMm": 0,
-      "topFromRefMm": 60,
-      "default": true
+      "topFromRefMm": 150
     },
     {
       "id": "sleeve_right",
       "piece": "sleeve_right",
       "nameKey": "zoneSleeve",
-      "widthMm": 80,
-      "heightMm": 300,
+      "widthMm": 90,
+      "heightMm": 340,
       "offsetXMm": 0,
-      "topFromRefMm": 60,
-      "default": true
+      "topFromRefMm": 150
     },
     {
       "id": "hood_left",
       "piece": "hood_left",
       "nameKey": "zoneHood",
-      "widthMm": 150,
-      "heightMm": 150,
+      "widthMm": 140,
+      "heightMm": 140,
       "offsetXMm": 0,
-      "topFromRefMm": 80,
-      "default": true
+      "topFromRefMm": 70
     },
     {
       "id": "hood_right",
       "piece": "hood_right",
       "nameKey": "zoneHood",
-      "widthMm": 150,
-      "heightMm": 150,
+      "widthMm": 140,
+      "heightMm": 140,
       "offsetXMm": 0,
-      "topFromRefMm": 80,
-      "default": true
+      "topFromRefMm": 70
     }
   ]
 }

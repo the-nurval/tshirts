@@ -104,7 +104,7 @@
     "kind": "men",
     "size": "XS",
     "fit": "oversize",
-    "chestHalf": 560.0,
+    "chestHalf": 560,
     "sleeveBicepHalf": 232.5
   },
   {
@@ -113,7 +113,7 @@
     "kind": "men",
     "size": "S",
     "fit": "oversize",
-    "chestHalf": 580.0,
+    "chestHalf": 580,
     "sleeveBicepHalf": 240.8
   },
   {
@@ -122,7 +122,7 @@
     "kind": "men",
     "size": "M",
     "fit": "oversize",
-    "chestHalf": 600.0,
+    "chestHalf": 600,
     "sleeveBicepHalf": 249.1
   },
   {
@@ -131,7 +131,7 @@
     "kind": "men",
     "size": "L",
     "fit": "oversize",
-    "chestHalf": 620.0,
+    "chestHalf": 620,
     "sleeveBicepHalf": 257.4
   },
   {
@@ -140,7 +140,7 @@
     "kind": "men",
     "size": "XL",
     "fit": "oversize",
-    "chestHalf": 640.0,
+    "chestHalf": 640,
     "sleeveBicepHalf": 265.7
   },
   {
@@ -283,45 +283,45 @@
     "product": "hoodie_zip",
     "kind": "women",
     "size": "XS",
-    "fit": "fitted",
-    "chestHalf": 430.0,
-    "sleeveBicepHalf": 173.0
+    "fit": "oversize",
+    "chestHalf": 520,
+    "sleeveBicepHalf": 217.1
   },
   {
     "id": "hoodie_zip_women_s",
     "product": "hoodie_zip",
     "kind": "women",
     "size": "S",
-    "fit": "fitted",
-    "chestHalf": 450.0,
-    "sleeveBicepHalf": 181.0
+    "fit": "oversize",
+    "chestHalf": 540,
+    "sleeveBicepHalf": 225.4
   },
   {
     "id": "hoodie_zip_women_m",
     "product": "hoodie_zip",
     "kind": "women",
     "size": "M",
-    "fit": "fitted",
-    "chestHalf": 470.0,
-    "sleeveBicepHalf": 189.0
+    "fit": "oversize",
+    "chestHalf": 560,
+    "sleeveBicepHalf": 233.8
   },
   {
     "id": "hoodie_zip_women_l",
     "product": "hoodie_zip",
     "kind": "women",
     "size": "L",
-    "fit": "fitted",
-    "chestHalf": 490.0,
-    "sleeveBicepHalf": 197.1
+    "fit": "oversize",
+    "chestHalf": 580,
+    "sleeveBicepHalf": 242.2
   },
   {
     "id": "hoodie_zip_women_xl",
     "product": "hoodie_zip",
     "kind": "women",
     "size": "XL",
-    "fit": "fitted",
-    "chestHalf": 510.0,
-    "sleeveBicepHalf": 205.2
+    "fit": "oversize",
+    "chestHalf": 600,
+    "sleeveBicepHalf": 250.5
   },
   {
     "id": "sweatshirt_men_xs",

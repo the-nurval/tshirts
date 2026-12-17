@@ -64,4 +64,6 @@ for name in "${NAMES[@]}"; do
   build_one "$name" &
 done
 wait
+# мужская толстовка без молнии и женская на молнии собираются из двух моделей
+node tools/garment/combine_hoodies.mjs
 python3 tools/garment/index.py
