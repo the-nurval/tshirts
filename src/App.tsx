@@ -243,7 +243,8 @@ export function App() {
 
   /** Вкладка детали: деталь становится текущей и показывается крупно. */
   const changePiece = (id: PrintPieceId) => {
-    setSelectedId(null)
+    // выделение снимаем, только если выбранный принт на другой детали: рамка у принта этой детали остаётся
+    if (!design[id].some((it) => it.id === selectedId)) setSelectedId(null)
     setPiece(id)
     setFocus((f) => ({ target: id, seq: f.seq + 1 }))
   }
