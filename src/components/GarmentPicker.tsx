@@ -1,6 +1,6 @@
 import { fmt, useT } from '../i18n'
 import { activeGarment, availableKinds, availableProducts, garmentEntry, garmentIndex, type GarmentKind, type GarmentProduct, type GarmentSize } from '../config/garment'
-import { kindName as kindLabel, productName } from '../editor/garmentLabel'
+import { garmentName, kindName as kindLabel, productName } from '../editor/garmentLabel'
 
 export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale, onDismissScale }: {
   currentId: string
@@ -89,7 +89,7 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
       {from && (
         <div className="notice">
           <span>
-            {fmt(t.scaleHint, { from: `${productName(t, from.product).toLowerCase()} ${kindName(from.kind, from.product).toLowerCase()} ${from.size}`, to: `${productName(t, cur.product).toLowerCase()} ${kindName(cur.kind).toLowerCase()} ${cur.size}` })}
+            {fmt(t.scaleHint, { from: `${garmentName(t, from.product, from.kind).toLowerCase()} ${from.size}`, to: `${garmentName(t, cur.product, cur.kind).toLowerCase()} ${cur.size}` })}
           </span>
           <div className="chips">
             <button type="button" className="button button-small button-primary" onClick={onScale}>

@@ -1,9 +1,11 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 
-/** Число для показа: целое, если дробная часть мала, иначе с одним знаком; запятая — как принято в русском. */
-export function formatNum(v: number) {
+import { useT } from '../i18n'
+
+/** Число для показа: целое, если дробная часть мала, иначе с одним знаком; разделитель — как принято в языке. */
+export function formatNum(v: number, sep = ',') {
   const r = Math.round(v * 10) / 10
-  return (Number.isInteger(r) ? String(r) : r.toFixed(1)).replace('.', ',').replace('-', '−')
+  return (Number.isInteger(r) ? String(r) : r.toFixed(1)).replace('.', sep).replace('-', '−')
 }
 
 function parseNum(s: string): number | null {
@@ -26,6 +28,8 @@ export function NumField({ id, label, value, unit, step = 1, bigStep = 10, onCom
   /** Шаг стрелками — серия шагов склеивается в один шаг отмены */
   onStep?: (v: number) => void
 }) {
+  const t = useT()
+  const formatNum = (v: number) => formatNumber(v, t.decimalSep)
   const [text, setText] = useState(formatNum(value))
   /** Пользователь что-то ввёл и ещё не применил — пока не перезаписываем текст значением снаружи */
   const [editing, setEditing] = useState(false)
@@ -83,3 +87,5 @@ export function NumField({ id, label, value, unit, step = 1, bigStep = 10, onCom
     </label>
   )
 }
+
+const formatNumber = formatNum

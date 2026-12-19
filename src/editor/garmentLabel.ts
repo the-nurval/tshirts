@@ -1,3 +1,4 @@
+import { fmt } from '../i18n'
 import type { Dict } from '../i18n/ru'
 import type { GarmentKind, GarmentProduct } from '../config/garment'
 
@@ -19,10 +20,17 @@ export function productName(t: Dict, product: GarmentProduct = 'tshirt') {
   return names[product]
 }
 
+/** Изделие с полом в порядке слов языка: «Футболка мужская», «Men's t-shirt». */
+export function garmentName(t: Dict, product: GarmentProduct, kind: GarmentKind) {
+  const P = productName(t, product)
+  const K = kindName(t, kind, product)
+  return fmt(t.garmentName, { Product: P, product: P.toLowerCase(), Kind: K, kind: K.toLowerCase() })
+}
+
 /** «Свитшот мужской M · оверсайз» — для файлов, листа и подписей. */
 export function garmentLabel(t: Dict, g: { kind: GarmentKind; size: string; fit: string; product?: GarmentProduct }) {
   // у шоппера нет кроя и размеров
   if (g.product === 'bag') return productName(t, g.product)
   const fit = g.fit === 'fitted' ? t.fitFitted : t.fitOversize
-  return `${productName(t, g.product)} ${kindName(t, g.kind, g.product).toLowerCase()} ${g.size} · ${fit}`
+  return `${garmentName(t, g.product ?? 'tshirt', g.kind)} ${g.size} · ${fit}`
 }

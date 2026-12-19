@@ -1,4 +1,4 @@
-// Все тексты интерфейса. Новый язык — копия этого файла с тем же набором ключей.
+// Все тексты интерфейса. Новый язык — копия этого файла с тем же набором ключей (en.ts, et.ts).
 export const ru = {
   appTitle: 'Конструктор принтов',
   stepsLabel: 'Шаги',
@@ -52,6 +52,8 @@ export const ru = {
   productHoodieZip: 'Толстовка на молнии',
   productBag: 'Шоппер',
   bagInfo: 'Размер {w} × {h} мм.',
+  /** Название изделия с полом. {Product}/{Kind} — как в словаре, {product}/{kind} — строчными. */
+  garmentName: '{Product} {kind}',
   kindMen: 'Мужская',
   kindWomen: 'Женская',
   kindMenM: 'Мужской',
@@ -162,6 +164,12 @@ export const ru = {
   alignMiddle: 'По середине зоны по высоте',
   alignBottom: 'К низу зоны',
   mm: 'мм',
+  /** Десятичный разделитель в числах */
+  decimalSep: ',',
+  /** Язык для дат (BCP 47) */
+  dateLocale: 'ru-RU',
+  /** Текст в кавычках */
+  quoted: '«{s}»',
   deletePrint: 'Удалить принт',
   zoneSection: 'Зона печати',
   zoneChest: 'Грудь по центру',

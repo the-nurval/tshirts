@@ -249,7 +249,7 @@ function Layers({ items, selectedId, onSelect, onLayer }: {
       <ul className="layers">
         {rows.map((it, i) => {
           const img = getImage(it.imageId)
-          const name = it.text ? `«${it.text.content.replace(/\n/g, ' ')}»` : (img?.name ?? t.layerUnnamed)
+          const name = it.text ? fmt(t.quoted, { s: it.text.content.replace(/\n/g, ' ') }) : (img?.name ?? t.layerUnnamed)
           return (
             <li key={it.id} className={`layer${it.id === selectedId ? ' is-selected' : ''}${it.hidden ? ' is-hidden' : ''}`}>
               <button
@@ -436,7 +436,7 @@ function QualityRow({ q, onFit }: { q: PrintQuality; onFit: (w: number, h: numbe
         </span>
       </div>
       <span className={q.level === 'poor' ? 'field-error' : 'field-hint'}>
-        {fmt(t.qualityMax, { w: formatNum(Math.floor(q.maxGoodWidthMm)), h: formatNum(Math.floor(q.maxGoodHeightMm)) })}
+        {fmt(t.qualityMax, { w: formatNum(Math.floor(q.maxGoodWidthMm), t.decimalSep), h: formatNum(Math.floor(q.maxGoodHeightMm), t.decimalSep) })}
       </span>
       {q.level !== 'good' && (
         <button

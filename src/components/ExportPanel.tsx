@@ -93,7 +93,7 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
       orderLine: getOrderName() ? fmt(t.orderLine, { name: getOrderName() }) : '',
       garmentLine: garmentLabel(t, garmentFacts()),
       fabricLine: fmt(t.sheetFabric, { hex: fabricColor.toUpperCase() }),
-      dateLine: new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }),
+      dateLine: new Date().toLocaleDateString(t.dateLocale, { day: 'numeric', month: 'long', year: 'numeric' }),
       pageLine: (n, total) => fmt(t.specPage, { n, total }),
       pieceName,
       fileLine: (p) => {
@@ -103,7 +103,7 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
       refName: (kind) => ({ neck: t.specFromNeck, sleeveTop: t.specFromSleeveTop, pieceTop: t.specFromPieceTop })[kind],
       centreName: t.fromCentre,
       columns: { n: '№', print: t.specColPrint, size: t.specColSize, top: '', centre: t.specColCentre, angle: t.specColAngle, effect: t.specColEffect },
-      printName: (it) => (it.text ? `«${it.text.content.replace(/\n/g, ' ')}»` : (getImage(it.imageId)?.name ?? '')),
+      printName: (it) => (it.text ? fmt(t.quoted, { s: it.text.content.replace(/\n/g, ' ') }) : (getImage(it.imageId)?.name ?? '')),
       effectName: (it) => (it.effect ? effectName[it.effect.mode].toLowerCase() : '—'),
       mm: t.mm,
       left: t.toLeft,
@@ -129,7 +129,7 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
       ...(getOrderName() ? [fmt(t.orderLine, { name: getOrderName() })] : []),
       fmt(t.placeTitle, { garment: garmentLabel(t, g) }),
       fmt(t.sheetFabric, { hex: fabricColor.toUpperCase() }),
-      new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }),
+      new Date().toLocaleDateString(t.dateLocale, { day: 'numeric', month: 'long', year: 'numeric' }),
       '',
       t.placeIntro,
       t.placeSides,
@@ -226,7 +226,7 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
         return `${pieceName(piece)}: ${parts.join(', ')}`
       },
       filesLine: fmt(n === 1 ? t.sheetFilesOne : t.sheetFilesMany, { n }),
-      dateLine: now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }),
+      dateLine: now.toLocaleDateString(t.dateLocale, { day: 'numeric', month: 'long', year: 'numeric' }),
       noPrints: t.sheetNoPrints,
       qrTitle: t.qrTitle,
     }

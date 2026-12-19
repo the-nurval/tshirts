@@ -1,6 +1,6 @@
 import { useT } from '../i18n'
 import { availableKinds, availableProducts, garmentEntry, type GarmentKind, type GarmentProduct, type GarmentSize } from '../config/garment'
-import { kindName, productName } from '../editor/garmentLabel'
+import { garmentName, productName } from '../editor/garmentLabel'
 
 /** Список изделий поверх 3D: сменить изделие, не возвращаясь на первый шаг. Размер остаётся прежним. */
 export function GarmentSelect({ currentId, loading, onChange }: {
@@ -14,7 +14,7 @@ export function GarmentSelect({ currentId, loading, onChange }: {
     const kinds = availableKinds(p)
     // у шоппера крой один — без «мужской/женский»
     if (p === 'bag' || kinds.length < 2) return [{ value: `${p}|${kinds[0]}`, label: productName(t, p) }]
-    return kinds.map((k) => ({ value: `${p}|${k}`, label: `${productName(t, p)} ${kindName(t, k, p).toLowerCase()}` }))
+    return kinds.map((k) => ({ value: `${p}|${k}`, label: garmentName(t, p, k) }))
   })
   const value = options.some((o) => o.value === `${cur.product}|${cur.kind}`) ? `${cur.product}|${cur.kind}` : `${cur.product}|${availableKinds(cur.product)[0]}`
   return (

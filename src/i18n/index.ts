@@ -1,8 +1,10 @@
 import { createContext, useContext } from 'react'
 
+import { en } from './en'
+import { et } from './et'
 import { ru, type Dict } from './ru'
 
-export const dictionaries: Record<string, Dict> = { ru }
+export const dictionaries: Record<string, Dict> = { ru, en, et }
 export type Locale = keyof typeof dictionaries
 
 export const LocaleContext = createContext<Locale>('ru')

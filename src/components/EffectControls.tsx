@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { fmt, useT } from '../i18n'
 import type { PrintItem } from '../editor/design'
+import { formatNum } from './NumField'
 import { getImage } from '../editor/images'
 import {
   EFFECT_DEFAULTS,
@@ -87,7 +88,7 @@ export function EffectControls({ item, fabricColor, onChange }: {
           ) : (
             <>
               <Slider label={t.effectKnockout} value={e.amount} {...EFFECT_LIMITS.amount} format={(v) => `${Math.round(v * 100)} %`} onChange={(amount) => set({ amount })} />
-              <Slider label={t.effectGrain} value={e.grainMm} {...EFFECT_LIMITS.grainMm} format={(v) => `${v.toFixed(1)} мм`} onChange={(grainMm) => set({ grainMm })} />
+              <Slider label={t.effectGrain} value={e.grainMm} {...EFFECT_LIMITS.grainMm} format={(v) => `${formatNum(v, t.decimalSep)} ${t.mm}`} onChange={(grainMm) => set({ grainMm })} />
               <button type="button" className="button button-small" onClick={() => set({ seed: Math.floor(Math.random() * 1e6) })}>
                 {t.effectNewPattern}
               </button>
