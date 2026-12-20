@@ -244,6 +244,9 @@ export function PatternEditor(props: Props) {
 
     // Поверх листа: зоны печати (рамка, подпись, красная — если принт вылез) и подписи деталей.
     canvas.on('after:render', ({ ctx }) => {
+      // Fabric шлёт это событие и для верхнего слоя (рамка выделения, наведение). Тот слой при масштабе и сдвиге
+      // не очищается — нарисованные на нём зоны оставались бы старой копией. Рисуем только на основном слое.
+      if (ctx !== canvas.getContext()) return
       const { design: d, selectedId: sel, zoneLabel: label, showZones: zonesOn, activePiece: act, pieceName } = cb.current
       const vpt = canvas.viewportTransform
       const r = canvas.getRetinaScaling()
