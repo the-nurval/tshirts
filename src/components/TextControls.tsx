@@ -3,8 +3,9 @@ import { useT } from '../i18n'
 import { FONTS, SPACING_LIMITS, fontById, loadFont, type TextAlign, type TextSpec } from '../editor/text'
 import { FabricColorControl } from './FabricColorControl'
 import { NumField } from './NumField'
+import { Section } from './Section'
 
-/** Настройки надписи: текст, шрифт, цвет, жирность, выравнивание строк и межбуквенный интервал. */
+/** Настройки надписи двумя разделами: «Текст» (содержимое, цвет, выравнивание строк) и «Шрифт» (гарнитура, жирность, интервал). */
 export function TextControls({ spec, onChange }: { spec: TextSpec; onChange: (patch: Partial<TextSpec>) => void }) {
   const t = useT()
   const id = useId()
@@ -36,28 +37,47 @@ export function TextControls({ spec, onChange }: { spec: TextSpec; onChange: (pa
     onChange({ spacing: Math.min(SPACING_LIMITS.max, Math.max(SPACING_LIMITS.min, pct / 100)) })
 
   return (
-    <div className="text-controls">
-      <div className="field">
-        <label className="field-label" htmlFor={id}>
-          {t.textContent}
-        </label>
-        <textarea
-          id={id}
-          className="text-input text-area"
-          rows={2}
-          maxLength={500}
-          value={text}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onChange={(e) => {
-            setText(e.target.value)
-            if (e.target.value.trim()) onChange({ content: e.target.value })
-          }}
-        />
-        <span className="field-hint">{t.textContentHint}</span>
-      </div>
-      <div className="field">
-        <span className="field-label">{t.textFont}</span>
+    <>
+      <Section id="text" title={t.textContent}>
+        <div className="field">
+          <textarea
+            id={id}
+            className="text-input text-area"
+            aria-label={t.textContent}
+            rows={2}
+            maxLength={500}
+            value={text}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onChange={(e) => {
+              setText(e.target.value)
+              if (e.target.value.trim()) onChange({ content: e.target.value })
+            }}
+          />
+          <span className="field-hint">{t.textContentHint}</span>
+        </div>
+        <FabricColorControl label={t.textColor} value={spec.color} onChange={(color) => onChange({ color })} />
+        <div className="text-style-row">
+          <span className="field-label">{t.textAlign}</span>
+          <div className="segmented" role="group" aria-label={t.textAlign}>
+            {aligns.map((a) => (
+              <button
+                key={a.v}
+                type="button"
+                className="segment"
+                aria-pressed={spec.align === a.v}
+                aria-label={a.label}
+                title={multiline ? a.label : t.textAlignHint}
+                disabled={!multiline}
+                onClick={() => onChange({ align: a.v })}
+              >
+                <AlignTextIcon a={a.v} />
+              </button>
+            ))}
+          </div>
+        </div>
+      </Section>
+      <Section id="font" title={t.textFont}>
         <div className="font-grid" role="group" aria-label={t.textFont}>
           {FONTS.map((f) => (
             <button
@@ -73,9 +93,6 @@ export function TextControls({ spec, onChange }: { spec: TextSpec; onChange: (pa
             </button>
           ))}
         </div>
-      </div>
-      <FabricColorControl label={t.textColor} value={spec.color} onChange={(color) => onChange({ color })} />
-      <div className="text-style-row">
         <button
           type="button"
           className="button text-bold"
@@ -86,34 +103,18 @@ export function TextControls({ spec, onChange }: { spec: TextSpec; onChange: (pa
         >
           {t.textBold}
         </button>
-        <div className="segmented" role="group" aria-label={t.textAlign}>
-          {aligns.map((a) => (
-            <button
-              key={a.v}
-              type="button"
-              className="segment"
-              aria-pressed={spec.align === a.v}
-              aria-label={a.label}
-              title={multiline ? a.label : t.textAlignHint}
-              disabled={!multiline}
-              onClick={() => onChange({ align: a.v })}
-            >
-              <AlignTextIcon a={a.v} />
-            </button>
-          ))}
-        </div>
-      </div>
-      <NumField
-        id="text-spacing"
-        label={t.textSpacing}
-        unit="%"
-        value={Math.round(spec.spacing * 100)}
-        step={1}
-        bigStep={10}
-        onCommit={setSpacing}
-        onStep={setSpacing}
-      />
-    </div>
+        <NumField
+          id="text-spacing"
+          label={t.textSpacing}
+          unit="%"
+          value={Math.round(spec.spacing * 100)}
+          step={1}
+          bigStep={10}
+          onCommit={setSpacing}
+          onStep={setSpacing}
+        />
+      </Section>
+    </>
   )
 }
 

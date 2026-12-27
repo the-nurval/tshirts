@@ -10,6 +10,7 @@ import { NumField, formatNum } from './NumField'
 import { usePieceName } from './PieceTabs'
 import { zoneById, zoneRect, zoneStatus, zonesForPiece } from '../editor/zones'
 import { EffectControls } from './EffectControls'
+import { Section } from './Section'
 import type { PrintEffect } from '../editor/effects'
 
 interface Props {
@@ -144,88 +145,95 @@ function PrintInfo({ piece, item, onDelete, onZone, onPatch, onCrop, onText, chi
   return (
     <>
       {item.text && <TextControls key={item.id} spec={item.text} onChange={onText} />}
-      <div className="num-grid">
-        <NumField id="print-w" label={t.printWidth} unit={t.mm} value={item.widthMm} onCommit={(v) => setWidth(v)} onStep={(v) => setWidth(v, key('size'))} />
-        <button
-          type="button"
-          className="icon-button num-lock"
-          aria-pressed={locked}
-          aria-label={locked ? t.ratioLocked : t.ratioUnlocked}
-          title={locked ? t.ratioLocked : t.ratioUnlocked}
-          onClick={() => setLocked((v) => !v)}
-        >
-          <LockIcon locked={locked} />
-        </button>
-        <NumField id="print-h" label={t.printHeight} unit={t.mm} value={item.heightMm} onCommit={(v) => setHeight(v)} onStep={(v) => setHeight(v, key('size'))} />
-        <NumField
-          id="print-top"
-          label={{ neck: t.fromNeck, sleeveTop: t.fromSleeveTop, pieceTop: t.fromPieceTop }[off.kind]}
-          unit={t.mm}
-          value={off.fromTopMm}
-          onCommit={(v) => setTop(v)}
-          onStep={(v) => setTop(v, key('top'))}
-        />
-        <span />
-        <NumField
-          id="print-x"
-          label={t.fromCentre}
-          unit={t.mm}
-          value={off.fromCentreMm}
-          onCommit={(v) => setCentre(v)}
-          onStep={(v) => setCentre(v, key('x'))}
-        />
-        <NumField id="print-angle" label={t.rotation} unit="°" value={item.angle} step={1} bigStep={15} onCommit={(v) => setAngle(v)} onStep={(v) => setAngle(v, key('angle'))} />
-        <span />
-        <button type="button" className="button" disabled={Math.abs(off.fromCentreMm) < 0.05} onClick={() => setCentre(0)}>
-          {t.centreButton}
-        </button>
-      </div>
-      <span className="field-hint">{t.centreSignHint}</span>
-      <AlignRow item={item} onPatch={onPatch} />
-      <div className="print-actions" role="group" aria-label={t.printActions}>
-        <button type="button" className="button" title={t.rotateLeft} aria-label={t.rotateLeft} onClick={() => setAngle(item.angle - 90)}>
-          <RotateIcon /> 90°
-        </button>
-        <button type="button" className="button" title={t.rotateRight} aria-label={t.rotateRight} onClick={() => setAngle(item.angle + 90)}>
-          <RotateIcon right /> 90°
-        </button>
-        <button type="button" className="button" aria-pressed={!!item.flipX} onClick={() => onPatch({ flipX: !item.flipX })}>
-          <MirrorIcon /> {t.mirror}
-        </button>
-        <button type="button" className="button" aria-pressed={!!item.crop} disabled={!img} onClick={() => setCropping(true)}>
-          <CropIcon /> {t.crop}
-        </button>
-      </div>
-      {cropping && img && <CropDialog img={img} crop={item.crop} onApply={onCrop} onClose={() => setCropping(false)} />}
-      {quality && <QualityRow q={quality} onFit={(w, h) => resize(w, h)} />}
-      <div className="field">
-        <span className="field-label">{t.zoneSection}</span>
-        <div className="chips">
-          {zonesForPiece(piece).map((z) => (
-            <button
-              key={z.id}
-              type="button"
-              className="chip"
-              aria-pressed={item.zoneId === z.id}
-              title={fmt(t.zoneMax, { w: z.widthMm, h: z.heightMm })}
-              onClick={() => onZone(z.id)}
-            >
-              {t[z.nameKey]}
-            </button>
-          ))}
+      <Section id="size" title={t.sectionSize}>
+        <div className="num-grid">
+          <NumField id="print-w" label={t.printWidth} unit={t.mm} value={item.widthMm} onCommit={(v) => setWidth(v)} onStep={(v) => setWidth(v, key('size'))} />
+          <button
+            type="button"
+            className="icon-button num-lock"
+            aria-pressed={locked}
+            aria-label={locked ? t.ratioLocked : t.ratioUnlocked}
+            title={locked ? t.ratioLocked : t.ratioUnlocked}
+            onClick={() => setLocked((v) => !v)}
+          >
+            <LockIcon locked={locked} />
+          </button>
+          <NumField id="print-h" label={t.printHeight} unit={t.mm} value={item.heightMm} onCommit={(v) => setHeight(v)} onStep={(v) => setHeight(v, key('size'))} />
+          <NumField
+            id="print-top"
+            label={{ neck: t.fromNeck, sleeveTop: t.fromSleeveTop, pieceTop: t.fromPieceTop }[off.kind]}
+            unit={t.mm}
+            value={off.fromTopMm}
+            onCommit={(v) => setTop(v)}
+            onStep={(v) => setTop(v, key('top'))}
+          />
+          <span />
+          <NumField
+            id="print-x"
+            label={t.fromCentre}
+            unit={t.mm}
+            value={off.fromCentreMm}
+            onCommit={(v) => setCentre(v)}
+            onStep={(v) => setCentre(v, key('x'))}
+          />
+          <NumField id="print-angle" label={t.rotation} unit="°" value={item.angle} step={1} bigStep={15} onCommit={(v) => setAngle(v)} onStep={(v) => setAngle(v, key('angle'))} />
+          <span />
+          <button type="button" className="button" disabled={Math.abs(off.fromCentreMm) < 0.05} onClick={() => setCentre(0)}>
+            {t.centreButton}
+          </button>
         </div>
-        {status.zone === null ? (
-          <span className="field-error">{t.zoneNone}</span>
-        ) : status.overflowMm > 0 ? (
-          <span className="field-error">
-            {fmt(t.zoneOverflow, { zone: t[status.zone.nameKey], mm: Math.ceil(status.overflowMm) })}. {fmt(t.zoneMax, { w: status.zone.widthMm, h: status.zone.heightMm })}
-          </span>
-        ) : (
-          <span className="field-hint">
-            {t.zoneOk} · {fmt(t.zoneMax, { w: status.zone.widthMm, h: status.zone.heightMm }).toLowerCase()}
-          </span>
-        )}
-      </div>
+        <span className="field-hint">{t.centreSignHint}</span>
+        {quality && <QualityRow q={quality} onFit={(w, h) => resize(w, h)} />}
+      </Section>
+      <Section id="align" title={t.sectionAlign}>
+        <AlignRow item={item} onPatch={onPatch} />
+      </Section>
+      <Section id="transform" title={t.sectionTransform}>
+        <div className="print-actions" role="group" aria-label={t.printActions}>
+          <button type="button" className="button" title={t.rotateLeft} aria-label={t.rotateLeft} onClick={() => setAngle(item.angle - 90)}>
+            <RotateIcon /> 90°
+          </button>
+          <button type="button" className="button" title={t.rotateRight} aria-label={t.rotateRight} onClick={() => setAngle(item.angle + 90)}>
+            <RotateIcon right /> 90°
+          </button>
+          <button type="button" className="button" aria-pressed={!!item.flipX} onClick={() => onPatch({ flipX: !item.flipX })}>
+            <MirrorIcon /> {t.mirror}
+          </button>
+          <button type="button" className="button" aria-pressed={!!item.crop} disabled={!img} onClick={() => setCropping(true)}>
+            <CropIcon /> {t.crop}
+          </button>
+        </div>
+      </Section>
+      {cropping && img && <CropDialog img={img} crop={item.crop} onApply={onCrop} onClose={() => setCropping(false)} />}
+      <Section id="zone" title={t.zoneSection}>
+        <div className="field">
+          <div className="chips">
+            {zonesForPiece(piece).map((z) => (
+              <button
+                key={z.id}
+                type="button"
+                className="chip"
+                aria-pressed={item.zoneId === z.id}
+                title={fmt(t.zoneMax, { w: z.widthMm, h: z.heightMm })}
+                onClick={() => onZone(z.id)}
+              >
+                {t[z.nameKey]}
+              </button>
+            ))}
+          </div>
+          {status.zone === null ? (
+            <span className="field-error">{t.zoneNone}</span>
+          ) : status.overflowMm > 0 ? (
+            <span className="field-error">
+              {fmt(t.zoneOverflow, { zone: t[status.zone.nameKey], mm: Math.ceil(status.overflowMm) })}. {fmt(t.zoneMax, { w: status.zone.widthMm, h: status.zone.heightMm })}
+            </span>
+          ) : (
+            <span className="field-hint">
+              {t.zoneOk} · {fmt(t.zoneMax, { w: status.zone.widthMm, h: status.zone.heightMm }).toLowerCase()}
+            </span>
+          )}
+        </div>
+      </Section>
       {children}
       <button type="button" className="button" onClick={onDelete}>
         {t.deletePrint}
@@ -244,8 +252,8 @@ function Layers({ items, selectedId, onSelect, onLayer }: {
   const t = useT()
   const rows = [...items].reverse()
   return (
-    <div className="field">
-      <span className="field-label">{t.layersTitle}</span>
+    <Section id="layers" title={t.layersTitle}>
+      <div className="field">
       <ul className="layers">
         {rows.map((it, i) => {
           const img = getImage(it.imageId)
@@ -283,7 +291,8 @@ function Layers({ items, selectedId, onSelect, onLayer }: {
         })}
       </ul>
       {items.some((it) => it.hidden) && <span className="field-hint">{t.layerHiddenHint}</span>}
-    </div>
+      </div>
+    </Section>
   )
 }
 

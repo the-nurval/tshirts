@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { fmt, useT } from '../i18n'
 import type { PrintItem } from '../editor/design'
 import { formatNum } from './NumField'
+import { Section } from './Section'
 import { getImage } from '../editor/images'
 import {
   EFFECT_DEFAULTS,
@@ -40,8 +41,8 @@ export function EffectControls({ item, fabricColor, onChange }: {
   const set = (patch: Partial<PrintEffect>) => e && onChange({ ...e, ...patch })
 
   return (
-    <div className="field">
-      <span className="field-label">{t.effectSection}</span>
+    <Section id="effect" title={t.effectSection}>
+      <div className="field">
       <div className="chips">
         {MODES.map((m) => (
           <button
@@ -97,7 +98,8 @@ export function EffectControls({ item, fabricColor, onChange }: {
           <Loupe item={item} effect={e} fabricColor={fabricColor} />
         </>
       )}
-    </div>
+      </div>
+    </Section>
   )
 }
 

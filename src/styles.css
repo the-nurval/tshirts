@@ -499,6 +499,71 @@ h2 {
   color: var(--text-muted);
 }
 
+/* Сворачиваемые разделы: треугольник вправо — свёрнут, вниз — раскрыт */
+.section {
+  border-top: 1px solid var(--border);
+}
+.section + .section {
+  margin-top: calc(-1 * var(--space-3));
+}
+.section:not(:has(+ .section)) {
+  border-bottom: 1px solid var(--border);
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.section-arrow {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 200ms ease;
+}
+.section.is-open .section-arrow {
+  transform: rotate(90deg);
+}
+.section-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms ease;
+}
+.section.is-open .section-body {
+  grid-template-rows: 1fr;
+}
+.section-inner {
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.section-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+.section.is-settled .section-inner {
+  overflow: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .section-arrow,
+  .section-body {
+    transition: none;
+  }
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -1379,13 +1444,7 @@ h2 {
 }
 
 /* ---------- Надпись */
-.text-controls {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--border);
-}
+
 .text-area {
   height: auto;
   min-height: 64px;
