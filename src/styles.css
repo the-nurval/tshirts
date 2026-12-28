@@ -254,8 +254,22 @@ h2 {
     display: none;
   }
   .panel-body > .card + .card {
-    padding-top: var(--space-3);
+    padding-top: var(--space-5);
     border-top: 1px solid var(--border);
+  }
+  /* Освободившееся без рамки место — на воздух между блоками */
+  .panel[data-open='true'] .panel-body {
+    gap: var(--space-5);
+  }
+  .panel-body .card,
+  .panel-body .section-content {
+    gap: var(--space-5);
+  }
+  .panel-body .section-content {
+    padding-bottom: var(--space-5);
+  }
+  .panel-body .field {
+    gap: var(--space-2);
   }
 }
 
