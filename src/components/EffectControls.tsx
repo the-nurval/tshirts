@@ -79,7 +79,7 @@ export function EffectControls({ item, fabricColor, onChange }: {
       </div>
       {e && (
         <>
-          {info && <span className="field-hint">{t[MODE_HINT[e.mode]]}</span>}
+          {info && <span className="field-hint keep-hint">{t[MODE_HINT[e.mode]]}</span>}
           {e.mode !== 'grunge' ? (
             <>
               <div className="chips">
