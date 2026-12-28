@@ -24,6 +24,7 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
   const pieceName = usePieceName()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [zipInfo, setZipInfo] = useState(false)
   const [order, setOrder] = useState(savedOrderInput)
 
   const pieces = printablePieces().filter((p) => design[p.id].length > 0)
@@ -236,9 +237,10 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
     <section className="card">
       <h2 className="card-title">{t.exportSection}</h2>
       <label className="field" htmlFor="order-name">
-        <span className="field-label">{t.orderLabel}</span>
+        <span className="field-label only-wide">{t.orderLabel}</span>
         <input
           id="order-name"
+          aria-label={t.orderLabel}
           className="text-input"
           type="text"
           autoComplete="off"
@@ -250,7 +252,7 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
             setOrderName(e.target.value)
           }}
         />
-        <span className="field-hint">{t.orderHint}</span>
+        <span className="field-hint only-wide">{t.orderHint}</span>
       </label>
       <div className="field">
         <span className="field-label">{t.exportPrintFiles}</span>
@@ -285,16 +287,29 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
                 )
               })}
             </ul>
-            <button type="button" className="button button-primary" data-tour="zip" disabled={busy !== null} onClick={exportZip}>
-              {busy === 'zip' ? t.exportBusy : t.exportZip}
-            </button>
-            <span className="field-hint">{t.exportZipHint}</span>
+            <div className="button-with-info">
+              <button type="button" className="button button-primary" data-tour="zip" disabled={busy !== null} onClick={exportZip}>
+                {busy === 'zip' ? t.exportBusy : t.exportZip}
+              </button>
+              {/* На телефоне пояснение к архиву спрятано за «i» */}
+              <button
+                type="button"
+                className="icon-button info-button only-narrow"
+                aria-expanded={zipInfo}
+                aria-label={t.exportZipInfo}
+                title={t.exportZipInfo}
+                onClick={() => setZipInfo((v) => !v)}
+              >
+                <InfoIcon />
+              </button>
+            </div>
+            <span className={`field-hint zip-info${zipInfo ? ' is-open' : ''}`}>{t.exportZipHint}</span>
             {pieces.length > 1 && (
               <button type="button" className="button" disabled={busy !== null} onClick={exportAll}>
                 {busy === 'all' ? t.exportBusy : t.exportAll}
               </button>
             )}
-            <span className="field-hint">{t.exportHint}</span>
+            <span className={`field-hint zip-info${zipInfo ? ' is-open' : ''}`}>{t.exportHint}</span>
             {hasProblems && <span className="field-error">{t.exportZoneWarning}</span>}
           </>
         )}
@@ -317,5 +332,15 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
       )}
       {error && <span className="field-error">{error}</span>}
     </section>
+  )
+}
+
+function InfoIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M10 9v5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="10" cy="6.3" r="1" fill="currentColor" />
+    </svg>
   )
 }

@@ -196,6 +196,7 @@ export const et: Dict = {
   orderHint: 'Läheb failinimedesse, faili placement.txt ja makettlehele. Pole kohustuslik. Jäetakse meelde, kuni välja tühjendad.',
   orderLine: 'Tellimus: {name}',
   exportZip: 'Laadi tellimuse ZIP alla',
+  exportZipInfo: 'Mis on arhiivis',
   exportZipHint: 'Arhiivis: trükifailid, vahed (placement.txt), tehniline leht (PDF) ja makettleht.',
   tourReplay: 'Selle sammu vihjed',
   tourCount: '{n}/{total}',

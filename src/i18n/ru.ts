@@ -198,6 +198,7 @@ export const ru = {
   orderHint: 'Попадёт в имена файлов, placement.txt и мокап-лист. Необязательно. Запоминается, пока не очистите поле.',
   orderLine: 'Заказ: {name}',
   exportZip: 'Скачать ZIP для заказа',
+  exportZipInfo: 'Что в архиве',
   exportZipHint: 'В архиве: файлы для печати, отступы (placement.txt), тех. лист (PDF) и мокап-лист.',
   tourReplay: 'Подсказки по этому шагу',
   tourCount: '{n} из {total}',

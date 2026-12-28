@@ -238,9 +238,32 @@ h2 {
   width: var(--control-height);
   padding: 0;
 }
+/* Кнопка и рядом квадратная «i» с пояснением */
+.button-with-info {
+  display: flex;
+  gap: var(--space-2);
+}
+.button-with-info > .button {
+  flex: 1;
+  min-width: 0;
+}
+.button-with-info .info-button {
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+  border: 1px solid var(--border);
+}
+@media (min-width: 768px) {
+  .only-narrow.only-narrow {
+    display: none;
+  }
+}
 /* Подсказки, лишние на телефоне */
 @media (max-width: 767.98px) {
   .only-wide {
+    display: none;
+  }
+  .zip-info:not(.is-open) {
     display: none;
   }
   /* Шторка на телефоне: без рамки вокруг карточек, заголовок первой карточки повторял бы название шага */

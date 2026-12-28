@@ -196,6 +196,7 @@ export const en: Dict = {
   orderHint: 'Goes into file names, placement.txt and the mockup sheet. Optional. Remembered until you clear the field.',
   orderLine: 'Order: {name}',
   exportZip: 'Download ZIP for the order',
+  exportZipInfo: 'What is in the archive',
   exportZipHint: 'The archive contains print files, offsets (placement.txt), the tech sheet (PDF) and the mockup sheet.',
   tourReplay: 'Tips for this step',
   tourCount: '{n} of {total}',
