@@ -4,6 +4,12 @@ import { App } from './App'
 import { LocaleContext, SetLocaleContext, dictionaries, type Locale } from './i18n'
 import { loadPrefs, savePrefs } from './editor/prefs'
 import { applyTheme } from './theme'
+// Шрифты как на nurval.ee: Roboto — текст, Outfit — заголовки (кириллицы в Outfit нет — там Roboto)
+import '@fontsource/roboto/400.css'
+import '@fontsource/roboto/500.css'
+import '@fontsource/roboto/700.css'
+import '@fontsource/outfit/600.css'
+import '@fontsource/outfit/700.css'
 import './styles.css'
 
 const prefs = loadPrefs()

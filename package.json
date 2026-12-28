@@ -10,6 +10,8 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@fontsource/outfit": "^6.0.0",
+    "@fontsource/roboto": "^6.0.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "fabric": "^6.9.1",
