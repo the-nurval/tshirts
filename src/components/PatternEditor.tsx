@@ -596,11 +596,12 @@ export function PatternEditor(props: Props) {
           {t.zoomFit}
         </button>
         <span className="zoom-sep" aria-hidden="true" />
-        <button type="button" className="zoom-text" aria-pressed={showZones} onClick={() => setShowZones((v) => !v)} title={t.zonesToggleTitle}>
+        <button type="button" className="zoom-text zoom-zones" aria-pressed={showZones} onClick={() => setShowZones((v) => !v)} title={t.zonesToggleTitle} aria-label={t.zonesToggle}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <rect x="2.5" y="2.5" width="11" height="11" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.5 2" />
           </svg>
-          {t.zonesToggle}
+          {/* на телефоне — только значок */}
+          <span className="only-wide">{t.zonesToggle}</span>
         </button>
       </div>
     </div>
