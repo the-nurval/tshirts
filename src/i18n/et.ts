@@ -184,6 +184,7 @@ export const et: Dict = {
   zoneNone: 'Trükk on trükialadest väljas — vali tsoon.',
   zoneOverflow: 'Ulatub tsoonist „{zone}“ välja {mm} mm',
   zoneOk: 'Tsoonis',
+  pieceSelect: 'Detail',
   tabHasProblems: 'on trükke väljaspool tsooni',
   exportSection: 'Eksport',
   exportPrintFiles: 'Trükifailid',

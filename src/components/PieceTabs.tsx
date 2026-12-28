@@ -15,6 +15,7 @@ export function usePieceName() {
   return (id: PrintPieceId) => names[id]
 }
 
+/** Детали лекала выпадающим списком, как «Ракурс» на 3D. В пункте — число принтов и «!», если какой-то вышел за зону. */
 export function PieceTabs({ value, onChange, counts, problems }: {
   value: PrintPieceId
   onChange: (id: PrintPieceId) => void
@@ -24,27 +25,23 @@ export function PieceTabs({ value, onChange, counts, problems }: {
   const t = useT()
   const name = usePieceName()
   return (
-    <div className="tabs" role="tablist" data-tour="pieces">
-      {printablePieces().map((p) => (
-        <button
-          key={p.id}
-          type="button"
-          role="tab"
-          aria-selected={p.id === value}
-          className="tab"
-          onClick={() => onChange(p.id)}
-        >
-          {name(p.id)}
-          {counts[p.id] > 0 && (
-            <span
-              className={problems[p.id] ? 'tab-badge is-danger' : 'tab-badge'}
-              title={problems[p.id] ? t.tabHasProblems : undefined}
-            >
-              {counts[p.id]}
-            </span>
-          )}
-        </button>
-      ))}
+    <div className="tabs">
+      <select
+        className="garment-select piece-select"
+        data-tour="pieces"
+        aria-label={t.pieceSelect}
+        title={t.pieceSelect}
+        value={value}
+        onChange={(e) => onChange(e.target.value as PrintPieceId)}
+      >
+        {printablePieces().map((p) => (
+          <option key={p.id} value={p.id}>
+            {name(p.id)}
+            {counts[p.id] > 0 ? ` · ${counts[p.id]}` : ''}
+            {problems[p.id] ? ` · ${t.tabHasProblems}` : ''}
+          </option>
+        ))}
+      </select>
     </div>
   )
 }

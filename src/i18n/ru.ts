@@ -186,6 +186,7 @@ export const ru = {
   zoneNone: 'Принт вне зон печати — выберите зону.',
   zoneOverflow: 'Выходит за зону «{zone}» на {mm} мм',
   zoneOk: 'В зоне',
+  pieceSelect: 'Деталь',
   tabHasProblems: 'есть принты вне зоны',
   exportSection: 'Экспорт',
   exportPrintFiles: 'Файлы для печати',

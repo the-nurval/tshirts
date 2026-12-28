@@ -184,6 +184,7 @@ export const en: Dict = {
   zoneNone: 'The print is outside the print zones — choose a zone.',
   zoneOverflow: 'Goes {mm} mm beyond zone “{zone}”',
   zoneOk: 'In zone',
+  pieceSelect: 'Piece',
   tabHasProblems: 'has prints outside the zone',
   exportSection: 'Export',
   exportPrintFiles: 'Print files',
