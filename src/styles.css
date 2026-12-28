@@ -1850,3 +1850,26 @@ h2 {
   background-color: var(--surface);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
 }
+
+/* Телефон: «Все детали» и «Зоны печати» — две отдельные кнопки по краям лекала */
+@media (max-width: 767.98px) {
+  .editor-zoom {
+    left: var(--space-3);
+    right: var(--space-3);
+    transform: none;
+    max-width: none;
+    justify-content: space-between;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .editor-zoom .zoom-sep {
+    display: none;
+  }
+  .editor-zoom .zoom-text {
+    height: var(--control-height);
+    padding: 0 var(--space-4);
+    background: var(--surface);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.06);
+  }
+}
