@@ -45,7 +45,7 @@ import {
 } from './editor/design'
 import { historyReducer, initHistory } from './editor/history'
 import { STEPS, loadPrefs, savePrefs, type Step } from './editor/prefs'
-import { setOrderName } from './editor/order'
+import { setOrder } from './editor/order'
 import { clearSharedIdFromUrl, loadSharedDesign, sharedIdFromUrl } from './editor/share'
 import { loadPrintImage } from './editor/images'
 import type { PrintEffect } from './editor/effects'
@@ -200,7 +200,7 @@ export function App() {
   /** Новый заказ: принты и номер заказа — с чистого листа, изделие и цвет остаются. */
   const startNewOrder = () => {
     historyDispatch({ type: 'reset', present: emptyDesign })
-    setOrderName('')
+    setOrder('', '')
     setOrderKey((k) => k + 1)
     setSelectedId(null)
     setPiece('front')

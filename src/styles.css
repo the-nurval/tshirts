@@ -238,32 +238,56 @@ h2 {
   width: var(--control-height);
   padding: 0;
 }
-/* Кнопка и рядом квадратная «i» с пояснением */
-.button-with-info {
+/* Заказ: номер и клиент рядом */
+.order-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: var(--space-3);
+}
+/* Обычные поля формы: не моноширинный и не заглавными, как у кода цвета */
+.order-form .text-input {
+  flex: none;
+  min-width: 0;
+  font-family: inherit;
+  text-transform: none;
+}
+/* Подпись раздела и «i» справа */
+.field-head {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
 }
-.button-with-info > .button {
-  flex: 1;
-  min-width: 0;
-}
-.button-with-info .info-button {
+.field-head .info-button {
   flex: none;
-  width: var(--control-height);
-  height: var(--control-height);
   border: 1px solid var(--border);
 }
-@media (min-width: 768px) {
-  .only-narrow.only-narrow {
-    display: none;
-  }
+.field-head .info-button[aria-expanded='true'] {
+  background: var(--bg);
+}
+/* Что скачивается: все пояснения одним блоком */
+.export-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--control-radius);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.export-info p {
+  margin: 0;
+}
+.export-info b {
+  color: var(--text);
+  font-weight: 600;
 }
 /* Подсказки, лишние на телефоне */
 @media (max-width: 767.98px) {
   .only-wide {
-    display: none;
-  }
-  .zip-info:not(.is-open) {
     display: none;
   }
   /* Шторка на телефоне: без рамки вокруг карточек, заголовок первой карточки повторял бы название шага */

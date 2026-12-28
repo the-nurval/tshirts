@@ -1,15 +1,17 @@
 import { activeGarment, garmentSlug } from '../config/garment'
 import { loadPrefs, savePrefs } from './prefs'
 
-/** Номер заказа или имя клиента — попадает в имена файлов, placement.txt и мокап-лист. Помнится, пока поле не очистят. */
-let orderName = (loadPrefs().orderName ?? '').trim()
-/** Как ввели (с пробелами) — для поля ввода после перезагрузки. */
+/** Номер заказа и клиент — вместе попадают в имена файлов, placement.txt и мокап-лист. Помнятся, пока поля не очистят. */
+const joinOrder = (number: string, client: string) => [number.trim(), client.trim()].filter(Boolean).join(' ')
+let orderName = joinOrder(loadPrefs().orderName ?? '', loadPrefs().orderClient ?? '')
+/** Как ввели — для полей после перезагрузки. */
 export function savedOrderInput() {
-  return loadPrefs().orderName ?? ''
+  const p = loadPrefs()
+  return { number: p.orderName ?? '', client: p.orderClient ?? '' }
 }
-export function setOrderName(v: string) {
-  orderName = v.trim()
-  savePrefs({ orderName: v })
+export function setOrder(number: string, client: string) {
+  orderName = joinOrder(number, client)
+  savePrefs({ orderName: number, orderClient: client })
 }
 export function getOrderName() {
   return orderName

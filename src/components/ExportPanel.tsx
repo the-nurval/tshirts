@@ -5,7 +5,7 @@ import { pieceById, pieceReference, printablePieces, printOffsets, type Design, 
 import { makeZip } from '../editor/zip'
 import { printQuality } from '../editor/quality'
 import { getImage } from '../editor/images'
-import { fileTag, getOrderName, savedOrderInput, setOrderName } from '../editor/order'
+import { fileTag, getOrderName, savedOrderInput, setOrder } from '../editor/order'
 import { isPrintOk } from '../editor/zones'
 import { ExportTooLargeError, PX_PER_MM, downloadBlob, mmToExportPx, printBounds, renderPiecePng } from '../editor/exportPrints'
 import { mockupFileName } from '../editor/mockup'
@@ -24,8 +24,13 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
   const pieceName = usePieceName()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [zipInfo, setZipInfo] = useState(false)
-  const [order, setOrder] = useState(savedOrderInput)
+  const [info, setInfo] = useState(false)
+  const [order, setOrderInput] = useState(savedOrderInput)
+  const changeOrder = (patch: Partial<typeof order>) => {
+    const next = { ...order, ...patch }
+    setOrderInput(next)
+    setOrder(next.number, next.client)
+  }
 
   const pieces = printablePieces().filter((p) => design[p.id].length > 0)
   const hasProblems = pieces.some((p) => design[p.id].some((it) => !isPrintOk(it)))
@@ -236,26 +241,55 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
   return (
     <section className="card">
       <h2 className="card-title">{t.exportSection}</h2>
-      <label className="field" htmlFor="order-name">
-        <span className="field-label only-wide">{t.orderLabel}</span>
-        <input
-          id="order-name"
-          aria-label={t.orderLabel}
-          className="text-input"
-          type="text"
-          autoComplete="off"
-          placeholder={t.orderPlaceholder}
-          value={order}
-          maxLength={60}
-          onChange={(e) => {
-            setOrder(e.target.value)
-            setOrderName(e.target.value)
-          }}
-        />
-        <span className="field-hint only-wide">{t.orderHint}</span>
-      </label>
+      <div className="order-form">
+        <label className="field">
+          <span className="field-label">{t.orderNumberLabel}</span>
+          <input
+            className="text-input"
+            type="text"
+            autoComplete="off"
+            placeholder={t.orderNumberPlaceholder}
+            value={order.number}
+            maxLength={30}
+            onChange={(e) => changeOrder({ number: e.target.value })}
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">{t.orderClientLabel}</span>
+          <input
+            className="text-input"
+            type="text"
+            autoComplete="off"
+            placeholder={t.orderClientPlaceholder}
+            value={order.client}
+            maxLength={30}
+            onChange={(e) => changeOrder({ client: e.target.value })}
+          />
+        </label>
+      </div>
       <div className="field">
-        <span className="field-label">{t.exportPrintFiles}</span>
+        <div className="field-head">
+          <span className="field-label">{t.exportPrintFiles}</span>
+          <button
+            type="button"
+            className="icon-button info-button"
+            aria-expanded={info}
+            aria-label={t.exportInfo}
+            title={t.exportInfo}
+            onClick={() => setInfo((v) => !v)}
+          >
+            <InfoIcon />
+          </button>
+        </div>
+        {info && (
+          <div className="export-info">
+            <p><b>{t.exportZip}.</b> {t.exportZipHint}</p>
+            <p><b>{t.exportPiece}.</b> {t.exportHint}</p>
+            <p><b>{t.exportMockup}.</b> {t.exportMockupHint}{cloudEnabled() && <> {t.qrHint}</>}</p>
+            <p><b>{t.exportSpec}.</b> {t.exportSpecHint}</p>
+            <p>{t.orderHint}</p>
+          </div>
+        )}
         {pieces.length === 0 ? (
           <p className="muted">{t.exportEmpty}</p>
         ) : (
@@ -287,48 +321,26 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
                 )
               })}
             </ul>
-            <div className="button-with-info">
-              <button type="button" className="button button-primary" data-tour="zip" disabled={busy !== null} onClick={exportZip}>
-                {busy === 'zip' ? t.exportBusy : t.exportZip}
-              </button>
-              {/* На телефоне пояснение к архиву спрятано за «i» */}
-              <button
-                type="button"
-                className="icon-button info-button only-narrow"
-                aria-expanded={zipInfo}
-                aria-label={t.exportZipInfo}
-                title={t.exportZipInfo}
-                onClick={() => setZipInfo((v) => !v)}
-              >
-                <InfoIcon />
-              </button>
-            </div>
-            <span className={`field-hint zip-info${zipInfo ? ' is-open' : ''}`}>{t.exportZipHint}</span>
+            <button type="button" className="button button-primary" data-tour="zip" disabled={busy !== null} onClick={exportZip}>
+              {busy === 'zip' ? t.exportBusy : t.exportZip}
+            </button>
             {pieces.length > 1 && (
               <button type="button" className="button" disabled={busy !== null} onClick={exportAll}>
                 {busy === 'all' ? t.exportBusy : t.exportAll}
               </button>
             )}
-            <span className={`field-hint zip-info${zipInfo ? ' is-open' : ''}`}>{t.exportHint}</span>
             {hasProblems && <span className="field-error">{t.exportZoneWarning}</span>}
           </>
         )}
         {hiddenCount > 0 && <span className="field-error">{fmt(t.exportHiddenWarning, { n: hiddenCount })}</span>}
       </div>
-      <div className="field">
-        <button type="button" className="button" data-tour="mockup" disabled={busy !== null} onClick={exportMockup}>
-          {busy === 'mockup' ? t.exportBusy : t.exportMockup}
-        </button>
-        <span className="field-hint">{t.exportMockupHint}</span>
-        {cloudEnabled() && <span className="field-hint">{t.qrHint}</span>}
-      </div>
+      <button type="button" className="button" data-tour="mockup" disabled={busy !== null} onClick={exportMockup}>
+        {busy === 'mockup' ? t.exportBusy : t.exportMockup}
+      </button>
       {pieces.length > 0 && (
-        <div className="field">
-          <button type="button" className="button" disabled={busy !== null} onClick={exportSpec}>
-            {busy === 'spec' ? t.exportBusy : t.exportSpec}
-          </button>
-          <span className="field-hint">{t.exportSpecHint}</span>
-        </div>
+        <button type="button" className="button" disabled={busy !== null} onClick={exportSpec}>
+          {busy === 'spec' ? t.exportBusy : t.exportSpec}
+        </button>
       )}
       {error && <span className="field-error">{error}</span>}
     </section>
