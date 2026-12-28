@@ -583,14 +583,15 @@ export function PatternEditor(props: Props) {
     <div className="editor-stage">
       <div className="editor-canvas" ref={hostRef} data-tour="editor" />
       <div className="editor-zoom" role="toolbar" aria-label={t.zoomLabel}>
-        <button type="button" className="icon-button" onClick={() => zoomRef.current(1 / ZOOM_STEP)} aria-label={t.zoomOut} title={t.zoomOut}>
+        <button type="button" className="icon-button only-wide" onClick={() => zoomRef.current(1 / ZOOM_STEP)} aria-label={t.zoomOut} title={t.zoomOut}>
           <span aria-hidden="true" className="icon-text">−</span>
         </button>
-        <span className="zoom-value" aria-live="polite">{Math.round((zoom / PX_PER_MM) * 100)}%</span>
-        <button type="button" className="icon-button" onClick={() => zoomRef.current(ZOOM_STEP)} aria-label={t.zoomIn} title={t.zoomIn}>
+        <span className="zoom-value only-wide" aria-live="polite">{Math.round((zoom / PX_PER_MM) * 100)}%</span>
+        <button type="button" className="icon-button only-wide" onClick={() => zoomRef.current(ZOOM_STEP)} aria-label={t.zoomIn} title={t.zoomIn}>
           <span aria-hidden="true" className="icon-text">+</span>
         </button>
-        <span className="zoom-sep" aria-hidden="true" />
+        {/* На телефоне масштаб — пальцами, кнопок − + нет */}
+        <span className="zoom-sep only-wide" aria-hidden="true" />
         <button type="button" className="zoom-text" onClick={() => frameRef.current('all')} title={t.zoomFitTitle}>
           {t.zoomFit}
         </button>
