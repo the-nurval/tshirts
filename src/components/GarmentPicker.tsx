@@ -25,7 +25,10 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
     <section className="card" data-tour="garment">
       <h2 className="card-title">{t.garmentSection}</h2>
       {products.length > 1 && (
-        <div className="chips" role="group" aria-label={t.garmentSection}>
+        <div className="field">
+        {/* на компьютере над сеткой и так заголовок «Изделие» */}
+        <span className="field-label only-narrow">{t.productLabel}</span>
+        <div className="chips chips-products" role="group" aria-label={t.productLabel}>
           {products.map((p) => (
             <button
               key={p}
@@ -39,14 +42,17 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
             </button>
           ))}
         </div>
+        </div>
       )}
       {kinds.length > 0 && (
-        <div className="chips" role="group" aria-label={t.garmentSection}>
+        <div className="field">
+        <span className="field-label">{t.kindLabel}</span>
+        <div className="segmented segmented-fill" role="group" aria-label={t.kindLabel}>
           {kinds.map((kind) => (
             <button
               key={kind}
               type="button"
-              className="chip"
+              className="segment"
               aria-pressed={cur.kind === kind}
               disabled={loading}
               onClick={() => onChange(cur.product, kind, cur.size)}
@@ -54,6 +60,7 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
               {kindName(kind)}
             </button>
           ))}
+        </div>
         </div>
       )}
       {/* у шоппера один размер — вместо размеров его габарит */}
@@ -67,12 +74,12 @@ export function GarmentPicker({ currentId, loading, scaleFrom, onChange, onScale
       ) : (
       <div className="field">
         <span className="field-label">{t.sizeLabel}</span>
-        <div className="chips chips-sizes" role="group" aria-label={t.sizeLabel}>
+        <div className="segmented segmented-fill" role="group" aria-label={t.sizeLabel}>
           {sizes.map((g) => (
             <button
               key={g.id}
               type="button"
-              className="chip chip-size"
+              className="segment"
               aria-pressed={g.id === currentId}
               disabled={loading}
               onClick={() => onChange(g.product, g.kind, g.size)}

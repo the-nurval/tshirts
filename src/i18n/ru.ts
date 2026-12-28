@@ -62,6 +62,8 @@ export const ru = {
   fitOversize: 'оверсайз',
   fitFitted: 'приталенная',
   sizeLabel: 'Размер',
+  productLabel: 'Изделие',
+  kindLabel: 'Пол',
   garmentInfo: 'Крой: {fit}. Ширина по груди {chest} мм.',
   scaleHint: 'Принты перенесены с {from} на {to} без изменения размера в мм. Подогнать их под новое изделие?',
   scaleButton: 'Масштабировать принт ×{k}',

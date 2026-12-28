@@ -63,6 +63,8 @@ export const et: Dict = {
   fitOversize: 'oversize',
   fitFitted: 'liibuv',
   sizeLabel: 'Suurus',
+  productLabel: 'Toode',
+  kindLabel: 'Sugu',
   garmentInfo: 'Lõige: {fit}. Rinna laius {chest} mm.',
   scaleHint: 'Trükid viidi tootelt {from} tootele {to}, suurus millimeetrites ei muutunud. Kas sobitada need uue tootega?',
   scaleButton: 'Skaleeri trükki ×{k}',

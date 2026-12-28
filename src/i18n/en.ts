@@ -63,6 +63,8 @@ export const en: Dict = {
   fitOversize: 'oversized',
   fitFitted: 'fitted',
   sizeLabel: 'Size',
+  productLabel: 'Product',
+  kindLabel: 'Gender',
   garmentInfo: 'Fit: {fit}. Chest width {chest} mm.',
   scaleHint: 'Prints moved from {from} to {to} without changing their size in mm. Fit them to the new garment?',
   scaleButton: 'Scale prints ×{k}',
