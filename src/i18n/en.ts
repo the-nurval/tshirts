@@ -193,7 +193,7 @@ export const en: Dict = {
   exportAll: 'Download all files',
   orderNumberLabel: 'Order number',
   orderNumberPlaceholder: 'A-123',
-  orderClientLabel: 'Client',
+  orderClientLabel: 'Client name',
   orderClientPlaceholder: 'Smith',
   exportInfo: 'What gets downloaded',
   orderHint: 'The order number and client go into file names, placement.txt and the mockup sheet. Optional; remembered until you clear the fields.',

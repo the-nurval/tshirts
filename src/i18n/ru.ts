@@ -195,7 +195,7 @@ export const ru = {
   exportAll: 'Скачать все файлы',
   orderNumberLabel: 'Номер заказа',
   orderNumberPlaceholder: 'А-123',
-  orderClientLabel: 'Клиент',
+  orderClientLabel: 'Имя клиента',
   orderClientPlaceholder: 'Иванов',
   exportInfo: 'Что скачивается',
   orderHint: 'Номер и клиент попадут в имена файлов, placement.txt и мокап-лист. Необязательно, запоминаются, пока не очистите поля.',

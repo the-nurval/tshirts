@@ -1736,16 +1736,22 @@ h2 {
 }
 
 /* «Сбросить вид» — снизу по центру */
-.viewer-reset {
+/* Внизу 3D: слева — зоны печати, справа — сбросить вид; только значки */
+.viewer-icon {
   position: absolute;
-  left: 50%;
   bottom: var(--space-3);
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: auto;
+  width: var(--control-height);
+  height: var(--control-height);
+  display: grid;
+  place-items: center;
+  padding: 0;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+}
+.viewer-reset {
+  right: var(--space-3);
+}
+.viewer-zones {
+  left: var(--space-3);
 }
 /* Узкий телефон: шапка в одну строку и с кнопкой настроек */
 @media (max-width: 479.98px) {

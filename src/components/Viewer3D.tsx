@@ -476,17 +476,32 @@ export function Viewer3D({ color, garmentId, design, drag, corner }: {
           </option>
         ))}
       </select>
-      <button type="button" className="button button-small viewer-reset" onClick={() => setViewRequest((r) => ({ view: 'reset', n: (r?.n ?? 0) + 1 }))}>
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <button
+        type="button"
+        className="button viewer-icon viewer-reset"
+        title={t.cameraReset}
+        aria-label={t.cameraReset}
+        onClick={() => setViewRequest((r) => ({ view: 'reset', n: (r?.n ?? 0) + 1 }))}
+      >
+        <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true">
           <path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        {t.cameraReset}
+      </button>
+      <button
+        type="button"
+        data-tour="zones"
+        className="chip viewer-icon viewer-zones"
+        aria-pressed={zones}
+        title={t.viewerZones}
+        aria-label={t.viewerZones}
+        onClick={() => setZones((v) => !v)}
+      >
+        <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true">
+          <rect x="2.5" y="2.5" width="11" height="11" rx="1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.5 2" />
+        </svg>
       </button>
       <div className="viewer-corner">
         {corner}
-        <button type="button" data-tour="zones" className="chip viewer-zones" aria-pressed={zones} onClick={() => setZones((v) => !v)}>
-          {t.viewerZones}
-        </button>
       </div>
       {hoverLabel}
     </div>

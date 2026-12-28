@@ -193,7 +193,7 @@ export const et: Dict = {
   exportAll: 'Laadi alla kõik failid',
   orderNumberLabel: 'Tellimuse number',
   orderNumberPlaceholder: 'A-123',
-  orderClientLabel: 'Klient',
+  orderClientLabel: 'Kliendi nimi',
   orderClientPlaceholder: 'Tamm',
   exportInfo: 'Mida alla laaditakse',
   orderHint: 'Tellimuse number ja klient lähevad failinimedesse, faili placement.txt ja makettlehele. Pole kohustuslik; jäetakse meelde, kuni välja tühjendad.',
