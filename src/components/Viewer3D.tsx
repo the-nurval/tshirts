@@ -456,20 +456,26 @@ export function Viewer3D({ color, garmentId, design, drag, corner }: {
           <div className="viewer-loading">{t.loadingModel}</div>
         </div>
       )}
-      <div className="segmented viewer-views" role="group" aria-label={t.cameraViews}>
+      {/* Ракурсы — выпадающим списком: выбор поворачивает модель, подпись снова становится «Ракурс» */}
+      <select
+        className="garment-select viewer-views"
+        aria-label={t.cameraViews}
+        title={t.cameraViews}
+        value=""
+        onChange={(e) => {
+          const v = e.target.value as CameraView
+          if (v) setViewRequest((r) => ({ view: v, n: (r?.n ?? 0) + 1 }))
+        }}
+      >
+        <option value="" disabled hidden>
+          {t.cameraViews}
+        </option>
         {views.map((v) => (
-          <button
-            key={v}
-            type="button"
-            className="segment"
-            title={viewTitle[v]}
-            aria-label={viewTitle[v]}
-            onClick={() => setViewRequest((r) => ({ view: v, n: (r?.n ?? 0) + 1 }))}
-          >
+          <option key={v} value={v} title={viewTitle[v]}>
             {viewName[v]}
-          </button>
+          </option>
         ))}
-      </div>
+      </select>
       <button type="button" className="button button-small viewer-reset" onClick={() => setViewRequest((r) => ({ view: 'reset', n: (r?.n ?? 0) + 1 }))}>
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
           <path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />

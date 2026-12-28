@@ -9,7 +9,7 @@ export function useStepName() {
   return (s: Step) => ({ garment: t.stepGarment, print: t.stepPrint, order: t.stepOrder })[s]
 }
 
-/** Шаги заказа сверху: все кликабельны, пройденные — с галочкой. */
+/** Шаги заказа сверху: все кликабельны; текущий выделен синим, пройденные — номером цветом текста. */
 export function Stepper({ value, onChange }: { value: Step; onChange: (s: Step) => void }) {
   const t = useT()
   const name = useStepName()
@@ -26,7 +26,7 @@ export function Stepper({ value, onChange }: { value: Step; onChange: (s: Step) 
               data-done={i < current || undefined}
               onClick={() => onChange(s)}
             >
-              <span className="step-num" aria-hidden="true">{i < current ? '✓' : i + 1}</span>
+              <span className="step-num" aria-hidden="true">{i + 1}</span>
               <span className="step-name">{name(s)}</span>
             </button>
           </li>

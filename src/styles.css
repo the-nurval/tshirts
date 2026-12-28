@@ -189,14 +189,15 @@ h2 {
 }
 .step[data-done] .step-num {
   border-color: var(--text-muted);
+  color: var(--text);
 }
 .step[aria-current='step'] {
   color: var(--text);
   font-weight: 500;
 }
 .step[aria-current='step'] .step-num {
-  border-color: var(--text);
-  background: var(--text);
+  border-color: var(--focus);
+  background: var(--focus);
   color: var(--surface);
 }
 /* На телефоне — только номера шагов: название текущего шага написано в шторке снизу */
@@ -241,6 +242,20 @@ h2 {
 @media (max-width: 767.98px) {
   .only-wide {
     display: none;
+  }
+  /* Шторка на телефоне: без рамки вокруг карточек, заголовок первой карточки повторял бы название шага */
+  .panel-body > .card {
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+  }
+  .panel-body > .card:first-child > .card-title {
+    display: none;
+  }
+  .panel-body > .card + .card {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
   }
 }
 
@@ -516,9 +531,6 @@ h2 {
   }
   .nav-arrow,
   .nav-label {
-    display: none;
-  }
-  .panel-nav .sheet-upload {
     display: none;
   }
 
@@ -1296,30 +1308,22 @@ h2 {
   white-space: nowrap;
 }
 
-/* Ракурсы: по высоте как кнопка «Зоны печати» (32 px с рамкой) */
+/* Ракурсы: выпадающий список слева сверху, как список изделий справа */
 .viewer-views {
   position: absolute;
   top: var(--space-3);
   left: var(--space-3);
-  gap: 0;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--control-radius);
-  background: var(--surface);
+  width: 112px; /* в закрытом списке всегда «Ракурс» — ширина под это слово, а не под самый длинный пункт */
 }
-.viewer-views .segment {
-  height: 30px;
-  padding: 0 var(--space-2);
-  border-radius: calc(var(--control-radius) - 1px);
-}
-.viewer-views .segment:hover {
-  color: var(--text);
+/* Список изделий не заходит на «Ракурс»: занимает не больше, чем осталось справа */
+.viewer-corner .garment-select {
+  max-width: min(240px, calc(100cqw - 112px - 2 * var(--space-3) - var(--space-2)));
 }
 /* Узкое окно 3D: «Зоны печати» уходят строкой ниже, чтобы не наезжать на ракурсы */
 .viewer {
   container-type: inline-size;
 }
-@container (max-width: 640px) {
+@container (max-width: 359.98px) {
   .viewer-corner {
     top: calc(var(--space-3) + 32px + var(--space-2));
   }

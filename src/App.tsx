@@ -589,11 +589,6 @@ export function App() {
           {step === 'order' && <ExportPanel key={orderKey} design={visibleDesign(onGarment)} hiddenCount={hiddenCount(onGarment)} fabricColor={fabricColor} garmentId={garmentId} />}
         </div>
         <div className="panel-nav">
-          {step === 'print' && (
-            <label htmlFor={UPLOAD_INPUT_ID} className="button button-primary sheet-upload">
-              {t.uploadShort}
-            </label>
-          )}
           {stepIndex > 0 && (
             <button type="button" className="button nav-back" onClick={() => setStep(STEPS[stepIndex - 1])}>
               <svg className="nav-arrow" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
