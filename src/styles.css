@@ -29,6 +29,7 @@
   --error-bg: #fdecea;
   --primary-hover: #3a3a3c;
   --pill: #f0f0f2; /* серая кнопка-«таблетка» */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23111111' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --pill-hover: #e4e4e8;
   --font-display: 'Onest', 'Roboto', system-ui, sans-serif;
   --pill-bg: rgb(255 255 255 / 0.72);
@@ -58,6 +59,7 @@
   --focus: #6d9bff;
   --notice-bg: #2c2c2a;
   --pill: #363633;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23ecece8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --pill-hover: #42423e;
   --error-bg: #3d2422;
   --primary-hover: #d6d6d1;
@@ -80,6 +82,7 @@
     --focus: #6d9bff;
     --notice-bg: #2c2c2a;
     --pill: #363633;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23ecece8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     --pill-hover: #42423e;
     --error-bg: #3d2422;
     --primary-hover: #d6d6d1;
@@ -754,9 +757,12 @@ h2 {
   height: var(--control-height);
   flex: none;
   padding: 0;
-  border: 1px solid var(--border);
+  border: none;
   border-radius: var(--control-radius);
   background: var(--pill);
+  /* тонкий край поверх цвета — иначе белая ткань не видна на белом */
+  outline: 1px solid rgb(0 0 0 / 0.1);
+  outline-offset: -1px;
   cursor: pointer;
   overflow: hidden;
 }
@@ -1371,7 +1377,7 @@ h2 {
   border: 1px solid transparent;
   border-radius: var(--control-radius);
   background: var(--pill) right var(--space-2) center / 12px no-repeat
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231c1c1a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    var(--chevron);
   color: var(--text);
   font: inherit;
   font-size: 14px;
@@ -1750,10 +1756,11 @@ h2 {
 }
 .select {
   height: var(--control-height);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
+  padding: 0 calc(var(--space-3) + 16px) 0 var(--space-3);
+  border: 1px solid transparent;
   border-radius: var(--control-radius);
-  background: var(--surface);
+  background: var(--pill) right var(--space-3) center / 12px no-repeat var(--chevron);
+  appearance: none;
   color: var(--text);
   font: inherit;
   font-size: 14px;
