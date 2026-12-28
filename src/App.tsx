@@ -138,6 +138,8 @@ export function App() {
   const [parkedShown, setParkedShown] = useState(false)
   /** «Принт удалён · Вернуть» — несколько секунд после удаления. */
   const [undoToast, setUndoToast] = useState(0)
+  /** Плашка уходит тем же движением назад, потом исчезает. */
+  const [undoLeaving, setUndoLeaving] = useState(false)
   const parked = parkedPrints(design)
 
   const hasPrints = Object.values(onGarment).some((list) => list.length > 0)
@@ -193,7 +195,10 @@ export function App() {
     }
   }
 
+  /** Куда сменился шаг: вперёд — новый въезжает справа, назад — слева (как разделы в Invoices). */
+  const [stepMotion, setStepMotion] = useState<'in' | 'back' | 'rows' | null>(null)
   const setStep = (s: Step) => {
+    if (s !== step) setStepMotion(STEPS.indexOf(s) > STEPS.indexOf(step) ? 'in' : 'back')
     setStepState(s)
     setSheetOpen(STEP_SHEET[s])
   }
@@ -376,9 +381,18 @@ export function App() {
   // Плашка «Вернуть» сама уходит через 5 секунд
   useEffect(() => {
     if (!undoToast) return
-    const id = setTimeout(() => setUndoToast(0), 5000)
+    setUndoLeaving(false)
+    const id = setTimeout(() => setUndoLeaving(true), 5000)
     return () => clearTimeout(id)
   }, [undoToast])
+  useEffect(() => {
+    if (!undoLeaving) return
+    const id = setTimeout(() => {
+      setUndoToast(0)
+      setUndoLeaving(false)
+    }, 320)
+    return () => clearTimeout(id)
+  }, [undoLeaving])
 
   // Картинку можно бросить в любое место окна на шаге «Принт» — она уходит в то же поле загрузки, что и кнопка
   useEffect(() => {
@@ -573,12 +587,16 @@ export function App() {
         </div>
       </header>
       <aside className="panel" data-open={sheetOpen}>
-        <button type="button" className="sheet-head" aria-expanded={sheetOpen} onClick={() => setSheetOpen((v) => !v)}>
+        <button type="button" className="sheet-head" aria-expanded={sheetOpen} onClick={() => {
+            // шторка раскрылась — строки идут одна за другой
+            if (!sheetOpen) setStepMotion('rows')
+            setSheetOpen((v) => !v)
+          }}>
           <span className="sheet-grip" aria-hidden="true" />
           <span className="sheet-title">{stepName(step)}</span>
           <span className="visually-hidden">{sheetOpen ? t.sheetCollapse : t.sheetExpand}</span>
         </button>
-        <div className="panel-body">
+        <div className="panel-body" key={step} data-motion={stepMotion ?? undefined}>
           {step === 'garment' && (
             <>
               <GarmentPicker
@@ -649,7 +667,7 @@ export function App() {
       <div className="work" data-view={view}>
         <Stepper value={step} onChange={setStep} flat className="only-narrow" />
         {undoToast > 0 && (
-          <div className="share-notice undo-toast notice" role="status">
+          <div className="share-notice undo-toast notice m-toast" data-leaving={undoLeaving || undefined} role="status">
             <span>{t.printDeleted}</span>
             <button
               type="button"
@@ -664,7 +682,7 @@ export function App() {
           </div>
         )}
         {parkedShown && parked.count > 0 && !shared && (
-          <div className="share-notice parked-notice notice" role="status">
+          <div className="share-notice parked-notice notice m-toast" role="status">
             <span>{fmt(t.parkedNotice, { n: parked.count, pieces: parked.pieces.map((p) => pieceName(p).toLowerCase()).join(', ') })}</span>
             <button type="button" className="icon-button" onClick={() => setParkedShown(false)} aria-label={t.close}>
               <span aria-hidden="true" className="icon-text">×</span>
@@ -672,7 +690,7 @@ export function App() {
           </div>
         )}
         {shared && (
-          <div className={`share-notice notice${shared === 'failed' ? ' is-error' : ''}`} role="status">
+          <div className={`share-notice notice m-toast${shared === 'failed' ? ' is-error' : ''}`} role="status">
             <span>{{ loading: t.sharedLoading, opened: t.sharedOpened, failed: t.sharedFailed }[shared]}</span>
             {shared !== 'loading' && (
               <button type="button" className="icon-button" onClick={() => setShared(null)} aria-label={t.close}>

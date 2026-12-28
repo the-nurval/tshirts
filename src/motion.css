@@ -1,0 +1,216 @@
+/*
+ * Движение — как в Zippun Invoices (zippun-platform: apps/zippun-invoices/web/app/motion.css,
+ * docs/ECOSYSTEM-GUIDELINES.md «Движение»). Двигаются только transform, opacity и clip-path.
+ * Нажатия 80–100 мс; панели и переходы 260–420 мс с пружиной; уход быстрее и без перелёта.
+ */
+:root {
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.5, 0.64, 1);
+  --ease-spring-soft: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-pop: cubic-bezier(0.34, 1.6, 0.64, 1);
+  --ease-glide: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-tap: 80ms;
+  --dur-fade-fast: 120ms;
+  --dur-color: 160ms;
+  --dur-exit: 200ms;
+  --dur-release: 260ms;
+  --dur-pop: 300ms;
+  --dur-move: 320ms;
+}
+
+/* «Кнопки · мягко»: нажатие сжимает, отпускание возвращает с небольшим перелётом */
+.button,
+.chip,
+.segment,
+.zoom-text,
+.font-button,
+.align-button,
+.step,
+.step-bar,
+.info-button,
+.new-order-short {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--dur-release) var(--ease-spring),
+    background-color var(--dur-color) linear,
+    color var(--dur-color) linear;
+}
+.button:active:not(:disabled),
+.chip:active:not(:disabled),
+.segment:active:not(:disabled),
+.zoom-text:active,
+.font-button:active,
+.align-button:active:not(:disabled),
+.step:active,
+.new-order-short:active {
+  transform: scale(0.96);
+  transition: transform var(--dur-tap) var(--ease-press);
+}
+/* значки сжимаются сильнее */
+.icon-button,
+.viewer-icon {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--dur-release) var(--ease-spring),
+    background-color var(--dur-color) linear;
+}
+.icon-button:active:not(:disabled),
+.viewer-icon:active,
+.info-button:active,
+.step-bar:active {
+  transform: scale(0.88);
+  transition: transform var(--dur-tap) var(--ease-press);
+}
+/* строки (слои, заголовки разделов) — едва заметно */
+.layer-main,
+.section-head,
+.sheet-head {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--dur-release) var(--ease-spring);
+}
+.layer-main:active,
+.section-head:active,
+.sheet-head:active {
+  transform: scale(0.98);
+  transition: transform var(--dur-tap) var(--ease-press);
+}
+
+/* «Шапка раздела»: следующий шаг въезжает справа, на «назад» — слева */
+.panel {
+  overflow: clip;
+}
+.panel-body[data-motion='in'] {
+  animation: m-section-in var(--dur-move) var(--ease-glide) backwards;
+}
+.panel-body[data-motion='back'] {
+  animation: m-section-back var(--dur-move) var(--ease-glide) backwards;
+}
+@keyframes m-section-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes m-section-back {
+  from {
+    transform: translateX(-30%);
+    opacity: 0;
+  }
+}
+
+/* «Нижняя панель» (телефон): шторка раскрылась — строки идут одна за другой */
+@media (max-width: 767.98px) {
+  .panel[data-open='true'] .panel-body[data-motion='rows'] > * {
+    animation: m-row-in var(--dur-move) var(--ease-spring-soft) both;
+  }
+  .panel[data-open='true'] .panel-body[data-motion='rows'] > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .panel[data-open='true'] .panel-body[data-motion='rows'] > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .panel[data-open='true'] .panel-body[data-motion='rows'] > :nth-child(n + 4) {
+    animation-delay: 120ms;
+  }
+}
+@keyframes m-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* «Сообщение»: поднимается снизу чуть сжатой и перелетает на 3 px; уходит тем же движением назад */
+.m-toast {
+  transform-origin: 50% 100%;
+  animation: m-toast var(--dur-move) var(--ease-glide) both;
+}
+.m-toast[data-leaving] {
+  animation: m-toast-out var(--dur-move) var(--ease-glide) both;
+}
+@keyframes m-toast {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scaleY(0.86);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-3px) scaleY(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes m-toast-out {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(-3px) scaleY(1.03);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(24px) scaleY(0.86);
+  }
+}
+
+/* Окна: затемнение проявляется, окно поднимается как сообщение */
+.dialog[open] {
+  animation: m-toast var(--dur-move) var(--ease-glide) both;
+}
+.dialog[open]::backdrop {
+  animation: m-fade-in var(--dur-exit) linear both;
+}
+@keyframes m-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Подсказка обучалки появляется так же */
+.tour-card {
+  animation: m-toast var(--dur-move) var(--ease-glide) both;
+}
+
+/* «Ошибка ввода»: поле качает головой, подсказка выезжает следом */
+.text-input.is-invalid {
+  animation: m-shake 360ms var(--ease-standard);
+}
+.field-error {
+  animation: m-hint-in var(--dur-pop) var(--ease-spring-soft) 60ms both;
+}
+@keyframes m-shake {
+  15% {
+    transform: translateX(-8px);
+  }
+  35% {
+    transform: translateX(7px);
+  }
+  55% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+@keyframes m-hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* Меньше движения: состояние меняется, но без анимации */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
+}

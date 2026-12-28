@@ -11,6 +11,7 @@ import '@fontsource/roboto/700.css'
 import '@fontsource/onest/600.css'
 import '@fontsource/onest/700.css'
 import './styles.css'
+import './motion.css'
 
 const prefs = loadPrefs()
 // Тему ставим до первой отрисовки — без вспышки светлой страницы
