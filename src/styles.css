@@ -509,9 +509,6 @@ h2 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: 'head nav' 'body body';
-  /* шторка раскрывается плавно: строка с настройками растёт от нуля до своей высоты */
-  grid-template-rows: auto 0fr;
-  transition: grid-template-rows var(--dur-move) var(--ease-glide);
   border-top: 1px solid var(--border);
   border-radius: var(--card-radius) var(--card-radius) 0 0;
   background: var(--surface);
@@ -550,28 +547,29 @@ h2 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.panel[data-open='true'] {
-  grid-template-rows: auto 1fr;
-}
 .panel-body {
   grid-area: body;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-height: 0;
-  max-height: 45dvh;
+  /* свёрнута — 0; раскрыта — одна высота на всех шагах, чтобы 3D над шторкой не прыгал */
+  height: 0;
   overflow-y: auto;
   padding: 0 var(--space-4);
   /* свёрнута — не видна и не ловит фокус; прячем после того, как свернётся */
   visibility: hidden;
   transition:
+    height var(--dur-move) var(--ease-glide),
     padding-bottom var(--dur-move) var(--ease-glide),
     visibility 0s linear var(--dur-move);
 }
 .panel[data-open='true'] .panel-body {
+  height: 45dvh;
   padding-bottom: var(--space-4);
   visibility: visible;
   transition:
+    height var(--dur-move) var(--ease-glide),
     padding-bottom var(--dur-move) var(--ease-glide),
     visibility 0s;
 }
@@ -640,6 +638,7 @@ h2 {
   .panel[data-open] .panel-body {
     display: flex;
     flex: 1;
+    height: auto;
     max-height: none;
     visibility: visible;
     transition: none;
