@@ -98,8 +98,6 @@ export const en: Dict = {
   pieceHoodRight: 'Hood right',
   printSection: 'Print',
   uploadPrint: 'Upload PNG or SVG',
-  addPicture: 'Add a picture',
-  dropHere: 'Drop to add',
   printDeleted: 'Print deleted',
   undoDelete: 'Undo',
   uploadHint: 'Will be added to “{piece}”. PNG size is counted at 300 dpi.',

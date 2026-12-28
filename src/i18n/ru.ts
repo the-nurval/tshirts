@@ -97,8 +97,6 @@ export const ru = {
   pieceHoodRight: 'Капюшон справа',
   printSection: 'Принт',
   uploadPrint: 'Загрузить PNG или SVG',
-  addPicture: 'Добавить картинку',
-  dropHere: 'Отпустите, чтобы добавить',
   printDeleted: 'Принт удалён',
   undoDelete: 'Вернуть',
   uploadHint: 'Добавится на деталь «{piece}». Размер PNG считаем по 300 dpi.',

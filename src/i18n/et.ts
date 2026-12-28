@@ -98,8 +98,6 @@ export const et: Dict = {
   pieceHoodRight: 'Kapuuts paremal',
   printSection: 'Trükk',
   uploadPrint: 'Laadi üles PNG või SVG',
-  addPicture: 'Lisa pilt',
-  dropHere: 'Lase lahti, et lisada',
   printDeleted: 'Trükk kustutatud',
   undoDelete: 'Võta tagasi',
   uploadHint: 'Lisatakse detailile „{piece}“. PNG suurus arvutatakse 300 dpi järgi.',
