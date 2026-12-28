@@ -1950,3 +1950,25 @@ h2 {
     padding: 0 var(--space-3);
   }
 }
+/* «Новый» — тёмно-серая: заметна на светлой шапке, но спокойнее чёрной главной кнопки */
+.topbar .new-order-short,
+.topbar .new-order {
+  background: #48484a;
+  color: #ffffff;
+}
+.topbar .new-order-short:hover,
+.topbar .new-order:hover {
+  background: #3a3a3c;
+}
+:root[data-theme='dark'] .topbar .new-order-short,
+:root[data-theme='dark'] .topbar .new-order {
+  background: #5c5c58;
+  color: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .topbar .new-order-short,
+  :root:not([data-theme='light']) .topbar .new-order {
+    background: #5c5c58;
+    color: #ffffff;
+  }
+}
