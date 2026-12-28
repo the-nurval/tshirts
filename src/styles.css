@@ -237,6 +237,56 @@ h2 {
   width: var(--control-height);
   padding: 0;
 }
+/* Кнопки справа в шапке: обучалка, настройки, новый заказ */
+.topbar-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* Телефон и узкое окно: переключатель «Лекало / 3D» по центру, кнопки справа одного размера */
+@media (max-width: 767.98px) {
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .topbar-actions {
+    justify-self: end;
+    gap: var(--space-1);
+  }
+  .topbar-actions .tour-button,
+  .topbar-actions .new-order {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+}
+/* 320 px (маленький iPhone SE): места на точный центр нет — переключатель между шагами и кнопками, всё плотнее */
+@media (max-width: 359.98px) {
+  .topbar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: var(--space-2);
+  }
+  .topbar .view-switch {
+    justify-self: center;
+  }
+  .topbar .step {
+    padding: 0;
+  }
+  .topbar .view-switch .segment {
+    padding: 0 var(--space-1);
+  }
+}
+/* Совсем узкий телефон: кнопки по 32 px, чтобы переключатель оставался по центру и ни на что не наезжал */
+@media (max-width: 379.98px) {
+  .topbar-actions .tour-button,
+  .topbar-actions .new-order {
+    width: 32px;
+    height: 32px;
+  }
+}
 .new-order-text {
   display: none;
 }

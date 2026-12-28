@@ -514,6 +514,7 @@ export function App() {
         <h1 className="app-title">{t.appTitle}</h1>
         <Stepper value={step} onChange={setStep} />
         <ViewSwitch value={view} onChange={setView} />
+        <div className="topbar-actions">
         <button type="button" className="icon-button tour-button" onClick={() => setTour(step)} title={t.tourReplay} aria-label={t.tourReplay}>
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
             <circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
@@ -532,6 +533,7 @@ export function App() {
           <span className="new-order-icon icon-text" aria-hidden="true">+</span>
           <span className="visually-hidden new-order-label">{t.newOrder}</span>
         </button>
+        </div>
       </header>
       <aside className="panel" data-open={sheetOpen}>
         <button type="button" className="sheet-head" aria-expanded={sheetOpen} onClick={() => setSheetOpen((v) => !v)}>
