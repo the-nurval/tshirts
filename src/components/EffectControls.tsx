@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fmt, useT } from '../i18n'
 import type { PrintItem } from '../editor/design'
 import { formatNum } from './NumField'
 import { Section } from './Section'
+import { InfoIcon } from './InfoIcon'
 import { getImage } from '../editor/images'
 import {
   EFFECT_DEFAULTS,
@@ -39,9 +40,27 @@ export function EffectControls({ item, fabricColor, onChange }: {
   const t = useT()
   const e = item.effect
   const set = (patch: Partial<PrintEffect>) => e && onChange({ ...e, ...patch })
+  const [info, setInfo] = useState(false)
 
   return (
-    <Section id="effect" title={t.effectSection}>
+    <Section
+      id="effect"
+      title={t.effectSection}
+      aside={
+        e && (
+          <button
+            type="button"
+            className="icon-button info-button"
+            aria-expanded={info}
+            aria-label={t.effectInfo}
+            title={t.effectInfo}
+            onClick={() => setInfo((v) => !v)}
+          >
+            <InfoIcon />
+          </button>
+        )
+      }
+    >
       <div className="field">
       <div className="chips">
         {MODES.map((m) => (
@@ -60,7 +79,7 @@ export function EffectControls({ item, fabricColor, onChange }: {
       </div>
       {e && (
         <>
-          <span className="field-hint">{t[MODE_HINT[e.mode]]}</span>
+          {info && <span className="field-hint">{t[MODE_HINT[e.mode]]}</span>}
           {e.mode !== 'grunge' ? (
             <>
               <div className="chips">

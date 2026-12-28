@@ -12,6 +12,7 @@ import { mockupFileName } from '../editor/mockup'
 import { garmentFacts, printFacts, renderMockupSheet, type SheetText } from '../editor/mockupSheet'
 import type { EffectMode } from '../editor/effects'
 import { usePieceName } from './PieceTabs'
+import { InfoIcon } from './InfoIcon'
 import { cloudEnabled } from '../config/cloud'
 import { shareDesign } from '../editor/share'
 import { renderSpecPages, type SpecText } from '../editor/specSheet'
@@ -344,15 +345,5 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
       )}
       {error && <span className="field-error">{error}</span>}
     </section>
-  )
-}
-
-function InfoIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M10 9v5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      <circle cx="10" cy="6.3" r="1" fill="currentColor" />
-    </svg>
   )
 }

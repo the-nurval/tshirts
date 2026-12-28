@@ -276,6 +276,7 @@ export const en: Dict = {
   sharedFailed: 'Could not open the design from the QR code. Check your connection or ask for a new link.',
   sharedOpened: 'Design opened from the QR code. Changes are saved as a new mockup with a new QR code; the old one does not change.',
   exportMockupFailed: 'Could not capture the 3D view. Try again.',
+  effectInfo: 'About the effect',
   effectSection: 'Effect',
   effectNone: 'None',
   effectHalftone: 'Halftone',

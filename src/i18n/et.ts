@@ -276,6 +276,7 @@ export const et: Dict = {
   sharedFailed: 'Kujundust ei õnnestunud QR-koodi järgi avada. Kontrolli internetiühendust või küsi uus link.',
   sharedOpened: 'Kujundus avati QR-koodi järgi. Muudatused salvestuvad uue maketina uue QR-koodiga, vana ei muutu.',
   exportMockupFailed: '3D-pilti ei õnnestunud teha. Proovi uuesti.',
+  effectInfo: 'Efektist',
   effectSection: 'Efekt',
   effectNone: 'Puudub',
   effectHalftone: 'Raster',

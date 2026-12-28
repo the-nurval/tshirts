@@ -26,7 +26,7 @@ function saveOpen(id: string, open: boolean) {
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 /** Сворачиваемый раздел панели: треугольник смотрит вправо (свёрнут) или вниз (раскрыт), высота меняется плавно. */
-export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+export function Section({ id, title, aside, children }: { id: string; title: string; aside?: ReactNode; children: ReactNode }) {
   const bodyId = useId()
   const [open, setOpen] = useState(() => loadOpen(id))
   // Пока высота анимируется, содержимое обрезано; в раскрытом виде обрезку снимаем, чтобы не резать рамки фокуса
@@ -41,12 +41,15 @@ export function Section({ id, title, children }: { id: string; title: string; ch
 
   return (
     <div className={`section${open ? ' is-open' : ''}${settled ? ' is-settled' : ''}`}>
+      <div className="section-headrow">
       <button type="button" className="section-head" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
         <svg className="section-arrow" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
           <path d="M4 2.5 8.5 6 4 9.5z" fill="currentColor" />
         </svg>
         <span>{title}</span>
       </button>
+      {aside && open && <div className="section-aside">{aside}</div>}
+      </div>
       <div
         className="section-body"
         id={bodyId}

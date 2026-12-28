@@ -258,11 +258,11 @@ h2 {
   justify-content: space-between;
   gap: var(--space-2);
 }
-.field-head .info-button {
+.info-button.info-button {
   flex: none;
   border: 1px solid var(--border);
 }
-.field-head .info-button[aria-expanded='true'] {
+.info-button[aria-expanded='true'] {
   background: var(--bg);
 }
 /* Что скачивается: все пояснения одним блоком */
@@ -641,7 +641,18 @@ h2 {
 .section:not(:has(+ .section)) {
   border-bottom: 1px solid var(--border);
 }
+.section-headrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.section-aside {
+  flex: none;
+  display: flex;
+}
 .section-head {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);
