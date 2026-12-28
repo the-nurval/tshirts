@@ -656,7 +656,7 @@ export function App() {
               onShortcuts={() => setShortcutsOpen(true)}
             />
           </div>
-          <div className="editor-hint">
+          <div className="editor-hint only-wide">
             {t.editorHint}
             <span className="only-keyboard">{t.editorHintKeys}</span>
           </div>
