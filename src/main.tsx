@@ -4,6 +4,12 @@ import { App } from './App'
 import { LocaleContext, SetLocaleContext, dictionaries, type Locale } from './i18n'
 import { loadPrefs, savePrefs } from './editor/prefs'
 import { applyTheme } from './theme'
+// Шрифты как на nurval.ee: Onest — заголовки, Roboto — текст (оба с кириллицей и эстонским)
+import '@fontsource/roboto/400.css'
+import '@fontsource/roboto/500.css'
+import '@fontsource/roboto/700.css'
+import '@fontsource/onest/600.css'
+import '@fontsource/onest/700.css'
 import './styles.css'
 
 const prefs = loadPrefs()

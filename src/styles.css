@@ -17,17 +17,20 @@
 
   --panel-width: 320px;
 
-  --bg: #f4f4f2;
-  --stage-bg: #e9e9e6;
+  --bg: #f5f5f7;
+  --stage-bg: #ececef;
   --surface: #ffffff;
-  --border: #dcdcd8;
-  --text: #1c1c1a;
-  --text-muted: #6b6b66;
+  --border: #d2d2d7;
+  --text: #111111;
+  --text-muted: #6e6e73;
   --danger: #c0392b;
-  --focus: #2f6fed;
-  --notice-bg: #eef3fe;
+  --focus: #0071e3;
+  --notice-bg: #f5f5f7;
   --error-bg: #fdecea;
-  --primary-hover: #33332f;
+  --primary-hover: #3a3a3c;
+  --pill: #f0f0f2; /* серая кнопка-«таблетка» */
+  --pill-hover: #e4e4e8;
+  --font-display: 'Onest', 'Roboto', system-ui, sans-serif;
   --pill-bg: rgb(255 255 255 / 0.72);
   --label-bg: rgb(255 255 255 / 0.92);
   --checker-1: #e6e5e1;
@@ -35,7 +38,7 @@
   --backdrop: rgb(28 28 26 / 0.4);
   color-scheme: light;
 
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-size: 16px;
   line-height: 24px;
   color: var(--text);
@@ -53,7 +56,9 @@
   --text-muted: #a5a59f;
   --danger: #e8705f;
   --focus: #6d9bff;
-  --notice-bg: #1f2b42;
+  --notice-bg: #2c2c2a;
+  --pill: #363633;
+  --pill-hover: #42423e;
   --error-bg: #3d2422;
   --primary-hover: #d6d6d1;
   --pill-bg: rgb(42 42 40 / 0.8);
@@ -73,7 +78,9 @@
     --text-muted: #a5a59f;
     --danger: #e8705f;
     --focus: #6d9bff;
-    --notice-bg: #1f2b42;
+    --notice-bg: #2c2c2a;
+    --pill: #363633;
+    --pill-hover: #42423e;
     --error-bg: #3d2422;
     --primary-hover: #d6d6d1;
     --pill-bg: rgb(42 42 40 / 0.8);
@@ -135,7 +142,7 @@ h2 {
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--bg);
   min-width: 0;
 }
 .topbar .app-title {
@@ -822,9 +829,9 @@ h2 {
 .button {
   height: var(--control-height);
   padding: 0 var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--control-radius);
-  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--pill);
   color: var(--text);
   font: inherit;
   font-size: 14px;
@@ -833,7 +840,7 @@ h2 {
   cursor: pointer;
 }
 .button:hover {
-  background: var(--bg);
+  background: var(--pill-hover);
 }
 .button-primary {
   border-color: var(--text);
@@ -1025,10 +1032,10 @@ h2 {
 }
 .chip {
   height: 32px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--control-radius);
-  background: var(--surface);
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--pill);
   color: var(--text);
   font: inherit;
   font-size: 14px;
@@ -1748,8 +1755,20 @@ h2 {
 }
 .tour-button {
   flex: none;
-  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--pill);
   font-weight: 600;
+}
+.tour-button:hover:not(:disabled) {
+  background: var(--pill-hover);
+}
+/* Переключатель вида на серой шапке: подложка чуть темнее, чтобы было видно */
+.topbar .segmented {
+  background: var(--pill);
+  border-radius: 999px;
+}
+.topbar .segment {
+  border-radius: 999px;
 }
 @media (max-width: 479.98px) {
   .zoom-value {
@@ -1786,4 +1805,12 @@ h2 {
   .step {
     padding: 0 var(--space-1);
   }
+}
+
+/* Заголовки — Onest, как на nurval.ee */
+.app-title,
+.card-title,
+.sheet-title,
+.section-head {
+  font-family: var(--font-display);
 }
