@@ -1446,10 +1446,11 @@ h2 {
   margin-left: var(--space-3);
 }
 .align-button {
-  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--pill);
 }
-.align-button:disabled {
-  border-color: var(--border);
+.align-button:hover:not(:disabled) {
+  background: var(--pill-hover);
 }
 @media (pointer: coarse) {
   .align-button {
@@ -1761,6 +1762,13 @@ h2 {
 }
 .tour-button:hover:not(:disabled) {
   background: var(--pill-hover);
+}
+/* Десктоп: круглые кнопки шапки той же высоты, что «Новый заказ» и переключатель вида */
+@media (min-width: 768px) {
+  .topbar-actions .tour-button {
+    width: var(--control-height);
+    height: var(--control-height);
+  }
 }
 /* Переключатель вида на серой шапке: подложка чуть темнее, чтобы было видно */
 .topbar .segmented {
