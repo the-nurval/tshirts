@@ -67,7 +67,11 @@ export function PatternEditor(props: Props) {
   const layoutRef = useRef(patternLayout())
   /** Что держим в кадре при изменении размера окна; null — масштаб выбран вручную. */
   const targetRef = useRef<PrintPieceId | 'all' | null>(focus.target)
-  const frameRef = useRef<(target: PrintPieceId | 'all') => void>(() => {})
+  const frameRef = useRef<(target: PrintPieceId | 'all', animate?: boolean) => void>(() => {})
+  /** «Все детали» нажата: вид до неё, чтобы вернуться. Сдвиг или масштаб рукой — забываем. */
+  const backRef = useRef<{ vpt: number[]; target: PrintPieceId | 'all' | null } | null>(null)
+  const [overview, setOverview] = useState<'piece' | 'view' | null>(null)
+  const toggleRef = useRef<() => void>(() => {})
   const zoomRef = useRef<(k: number) => void>(() => {})
   /** Идёт масштабирование мышью/пальцем — картинку с эффектом пересчитаем, когда отпустят. */
   const scalingRef = useRef(false)
@@ -97,26 +101,71 @@ export function PatternEditor(props: Props) {
       setZoom(canvas.getZoom())
       canvas.requestRenderAll()
     }
-    const setView = (z: number, tx: number, ty: number) => {
-      canvas.setViewportTransform([z, 0, 0, z, tx, ty])
-      viewChanged()
+    /** Плавный перелёт вида (как переходы в Invoices: 320 мс, без перелёта за цель). */
+    let flight = 0
+    const setView = (z: number, tx: number, ty: number, animate = false) => {
+      cancelAnimationFrame(flight)
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (!animate || reduce) {
+        canvas.setViewportTransform([z, 0, 0, z, tx, ty])
+        viewChanged()
+        return
+      }
+      const [z0, , , , x0, y0] = canvas.viewportTransform
+      const t0 = performance.now()
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / 320)
+        const e = 1 - Math.pow(1 - k, 3)
+        canvas.setViewportTransform([z0 + (z - z0) * e, 0, 0, z0 + (z - z0) * e, x0 + (tx - x0) * e, y0 + (ty - y0) * e])
+        viewChanged()
+        if (k < 1) flight = requestAnimationFrame(step)
+      }
+      flight = requestAnimationFrame(step)
+    }
+    /** Вид поменяли рукой — кнопка «Все детали» больше не помнит, куда возвращаться. */
+    const forgetBack = () => {
+      cancelAnimationFrame(flight)
+      if (!backRef.current) return
+      backRef.current = null
+      setOverview(null)
     }
     /** Показать прямоугольник листа целиком. */
-    const frameRect = (r: Rect) => {
+    const frameRect = (r: Rect, animate = false) => {
       const w = canvas.getWidth()
       const h = canvas.getHeight()
       if (w < 1 || h < 1) return
       const z = Math.min(ZOOM_MAX, (w - 2 * PAD_PX) / r.w, (h - PAD_PX - PAD_BOTTOM_PX) / r.h)
-      setView(z, (w - r.w * z) / 2 - r.x * z, PAD_PX + (h - PAD_PX - PAD_BOTTOM_PX - r.h * z) / 2 - r.y * z)
+      setView(z, (w - r.w * z) / 2 - r.x * z, PAD_PX + (h - PAD_PX - PAD_BOTTOM_PX - r.h * z) / 2 - r.y * z, animate)
     }
-    const frame = (target: PrintPieceId | 'all') => {
+    const frame = (target: PrintPieceId | 'all', animate = false) => {
       const L = layoutRef.current
       const b = target === 'all' ? null : L.boxes.get(target)
       targetRef.current = b ? target : 'all'
-      frameRect(b ? { x: b.x, y: b.y, w: b.w, h: b.h + LABEL_SPACE_MM } : { x: 0, y: 0, w: L.width, h: L.height })
+      frameRect(b ? { x: b.x, y: b.y, w: b.w, h: b.h + LABEL_SPACE_MM } : { x: 0, y: 0, w: L.width, h: L.height }, animate)
     }
-    frameRef.current = frame
+    frameRef.current = (target, animate) => {
+      forgetBack()
+      frame(target, animate)
+    }
+    /** «Все детали» — туда и обратно: второй раз возвращает деталь (по центру) или прежний вид. */
+    toggleRef.current = () => {
+      const back = backRef.current
+      if (back) {
+        backRef.current = null
+        setOverview(null)
+        if (back.target && back.target !== 'all' && layoutRef.current.boxes.has(back.target)) frame(back.target, true)
+        else {
+          targetRef.current = back.target
+          setView(back.vpt[0], back.vpt[4], back.vpt[5], true)
+        }
+        return
+      }
+      backRef.current = { vpt: [...canvas.viewportTransform], target: targetRef.current }
+      setOverview(targetRef.current && targetRef.current !== 'all' ? 'piece' : 'view')
+      frame('all', true)
+    }
     const zoomAt = (z: number, x: number, y: number) => {
+      forgetBack()
       canvas.zoomToPoint(new Point(x, y), Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)))
       targetRef.current = null
       viewChanged()
@@ -331,6 +380,7 @@ export function PatternEditor(props: Props) {
     canvas.on('mouse:move', (e: TPointerEventInfo) => {
       if (!pan || pinch) return
       const p = clientPoint(e.e)
+      if (p.x !== pan.x || p.y !== pan.y) forgetBack()
       canvas.relativePan(new Point(p.x - pan.x, p.y - pan.y))
       pan = p
       targetRef.current = null
@@ -351,8 +401,6 @@ export function PatternEditor(props: Props) {
 
     // Сменилась тема — подписи деталей перерисовать её цветом
     const repaint = () => canvas.requestRenderAll()
-    const dark = window.matchMedia('(prefers-color-scheme: dark)')
-    dark.addEventListener('change', repaint)
     window.addEventListener('themechange', repaint)
 
     // Два пальца — масштаб и сдвиг. Перехватываем до Fabric, чтобы принт под первым пальцем не ехал.
@@ -382,6 +430,7 @@ export function PatternEditor(props: Props) {
       const wx = (pinch.mid.x - pinch.vpt[4]) / pinch.z
       const wy = (pinch.mid.y - pinch.vpt[5]) / pinch.z
       targetRef.current = null
+      forgetBack()
       setView(z, i.mid.x - wx * z, i.mid.y - wy * z)
     }
     const onTouchEnd = (e: TouchEvent) => {
@@ -398,7 +447,6 @@ export function PatternEditor(props: Props) {
     return () => {
       ro.disconnect()
       host.removeEventListener('wheel', onWheel)
-      dark.removeEventListener('change', repaint)
       window.removeEventListener('themechange', repaint)
       host.removeEventListener('touchstart', onTouchStart, { capture: true })
       host.removeEventListener('touchmove', onTouchMove, { capture: true })
@@ -474,7 +522,7 @@ export function PatternEditor(props: Props) {
 
   // Приблизить деталь или показать все
   useEffect(() => {
-    frameRef.current(focus.target)
+    frameRef.current(focus.target, true)
   }, [focus.seq]) // eslint-disable-line react-hooks/exhaustive-deps -- только по запросу
 
   // Принты: добавляем/удаляем объекты по списку id; положение берём из состояния,
@@ -592,8 +640,8 @@ export function PatternEditor(props: Props) {
         </button>
         {/* На телефоне масштаб — пальцами, кнопок − + нет */}
         <span className="zoom-sep only-wide" aria-hidden="true" />
-        <button type="button" className="zoom-text" onClick={() => frameRef.current('all')} title={t.zoomFitTitle}>
-          {t.zoomFit}
+        <button type="button" className="zoom-text zoom-fit" aria-pressed={overview !== null || undefined} onClick={() => toggleRef.current()} title={t.zoomFitTitle}>
+          {overview === 'piece' ? t.zoomBackPiece : overview === 'view' ? t.zoomBackView : t.zoomFit}
         </button>
         <span className="zoom-sep" aria-hidden="true" />
         <button type="button" className="zoom-text zoom-zones" aria-pressed={showZones} onClick={() => setShowZones((v) => !v)} title={t.zonesToggleTitle} aria-label={t.zonesToggle}>

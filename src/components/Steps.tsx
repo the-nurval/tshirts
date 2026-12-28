@@ -4,6 +4,9 @@ import { STEPS, type Step } from '../editor/prefs'
 
 export type View = 'pattern' | 'split' | '3d'
 
+/** Сколько пикселей провести пальцем по полосе шагов, чтобы сменить шаг. */
+const SWIPE_PX = 40
+
 export function useStepName() {
   const t = useT()
   return (s: Step) => ({ garment: t.stepGarment, print: t.stepPrint, order: t.stepOrder })[s]
@@ -15,9 +18,41 @@ export function Stepper({ value, onChange, flat, className = '' }: { value: Step
   const t = useT()
   const name = useStepName()
   const current = STEPS.indexOf(value)
+  const swipe = useRef<{ x: number; y: number; done: boolean } | null>(null)
   if (flat)
     return (
-      <nav className={`stepper-flat ${className}`} aria-label={t.stepsLabel} data-tour="steps">
+      <nav
+        className={`stepper-flat ${className}`}
+        aria-label={t.stepsLabel}
+        data-tour="steps"
+        // Полоса внизу — за свайпом: палец влево — следующий шаг, вправо — предыдущий
+        onPointerDown={(e) => {
+          swipe.current = { x: e.clientX, y: e.clientY, done: false }
+        }}
+        onPointerMove={(e) => {
+          const sw = swipe.current
+          if (!sw || sw.done) return
+          const dx = e.clientX - sw.x
+          if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(e.clientY - sw.y)) return
+          sw.done = true
+          const next = current + (dx < 0 ? 1 : -1)
+          if (next >= 0 && next < STEPS.length) onChange(STEPS[next])
+        }}
+        onPointerUp={() => {
+          // после свайпа нажатие на полоску не считаем
+          if (!swipe.current?.done) swipe.current = null
+        }}
+        onPointerCancel={() => {
+          swipe.current = null
+        }}
+        onClickCapture={(e) => {
+          if (swipe.current?.done) {
+            e.preventDefault()
+            e.stopPropagation()
+          }
+          swipe.current = null
+        }}
+      >
         {STEPS.map((s, i) => (
           <button
             key={s}

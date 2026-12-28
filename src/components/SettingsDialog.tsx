@@ -8,7 +8,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const t = useT()
   const locale = useContext(LocaleContext)
   const setLocale = useContext(SetLocaleContext)
-  const [theme, setTheme] = useState<Theme>(loadPrefs().theme ?? 'system')
+  const [theme, setTheme] = useState<Theme>(loadPrefs().theme ?? 'light')
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current!
@@ -20,7 +20,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     applyTheme(v)
     savePrefs({ theme: v })
   }
-  const themeName: Record<Theme, string> = { system: t.themeSystem, light: t.themeLight, dark: t.themeDark }
+  const themeName: Record<Theme, string> = { light: t.themeLight, gray: t.themeGray, dark: t.themeDark, contrast: t.themeContrast }
   return (
     <dialog ref={ref} className="dialog dialog-small" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="dialog-body settings">

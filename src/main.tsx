@@ -15,7 +15,7 @@ import './motion.css'
 
 const prefs = loadPrefs()
 // Тему ставим до первой отрисовки — без вспышки светлой страницы
-applyTheme(prefs.theme ?? 'system')
+applyTheme(prefs.theme ?? 'light')
 
 function Root() {
   const [locale, setLocale] = useState<Locale>(prefs.locale && prefs.locale in dictionaries ? prefs.locale : 'ru')

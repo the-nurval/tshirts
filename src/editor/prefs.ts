@@ -15,10 +15,13 @@ export interface Prefs {
   theme?: Theme
   /** Язык интерфейса. */
   locale?: string
+  /** Шторка на телефоне раскрыта — так и остаётся при смене шага и после перезагрузки. */
+  sheetOpen?: boolean
 }
 
-export type Theme = 'system' | 'light' | 'dark'
-export const THEMES: Theme[] = ['system', 'light', 'dark']
+/** Темы выбираются только в настройках сайта; системную тему не учитываем. */
+export type Theme = 'light' | 'gray' | 'dark' | 'contrast'
+export const THEMES: Theme[] = ['light', 'gray', 'dark', 'contrast']
 
 const KEY = 'tshirt-prefs-v1'
 
@@ -33,6 +36,7 @@ export function loadPrefs(): Prefs {
       step: STEPS.includes(raw.step as Step) ? raw.step : undefined,
       theme: THEMES.includes(raw.theme as Theme) ? raw.theme : undefined,
       locale: typeof raw.locale === 'string' ? raw.locale : undefined,
+      sheetOpen: typeof raw.sheetOpen === 'boolean' ? raw.sheetOpen : undefined,
     }
   } catch {
     return {}

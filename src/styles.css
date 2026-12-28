@@ -47,7 +47,64 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Тёмная тема: выбрана в настройках или «как в системе» при тёмной системе */
+/* Серая тема: между светлой и тёмной — средне-серый фон, светлый текст */
+:root[data-theme='gray'] {
+  --bg: #3a3a3c;
+  --stage-bg: #444447;
+  --surface: #4a4a4d;
+  --border: #606064;
+  --text: #f2f2f7;
+  --text-muted: #c7c7cc;
+  --danger: #ff8a7a;
+  --focus: #64a8ff;
+  --notice-bg: #4a4a4d;
+  --pill: #59595d;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f2f2f7' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --pill-hover: #656569;
+  --error-bg: #5a3c39;
+  --primary-hover: #dcdce0;
+  --pill-bg: rgb(74 74 77 / 0.85);
+  --label-bg: rgb(74 74 77 / 0.94);
+  --checker-1: #57575a;
+  --checker-2: #4a4a4d;
+  --backdrop: rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+/* Контрастная тема: белый фон, чёрный текст, у всех полей и кнопок чёрная рамка */
+:root[data-theme='contrast'] {
+  --bg: #ffffff;
+  --stage-bg: #f2f2f2;
+  --surface: #ffffff;
+  --border: #000000;
+  --text: #000000;
+  --text-muted: #2b2b2b;
+  --danger: #b00000;
+  --focus: #0040dd;
+  --notice-bg: #ffffff;
+  --pill: #ffffff;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23000000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --pill-hover: #e6e6e6;
+  --error-bg: #ffe5e5;
+  --primary-hover: #333333;
+  --pill-bg: rgb(255 255 255 / 0.95);
+  --label-bg: #ffffff;
+  --checker-1: #d9d9d9;
+  --checker-2: #ffffff;
+  --backdrop: rgb(0 0 0 / 0.6);
+  color-scheme: light;
+}
+:root[data-theme='contrast'] :is(.button, .chip, .text-input, .num-box, .select, .garment-select, .font-button, .align-button, .tour-button, .segmented, .editor-zoom, .editor-toolbar, .notice) {
+  border: 2px solid #000000;
+}
+:root[data-theme='contrast'] .topbar .new-order-short,
+:root[data-theme='contrast'] .topbar .new-order {
+  background: #000000;
+}
+:root[data-theme='gray'] .topbar .new-order-short,
+:root[data-theme='gray'] .topbar .new-order {
+  background: #6e6e72;
+}
+/* Тёмная тема */
 :root[data-theme='dark'] {
   --bg: #1a1a19;
   --stage-bg: #222221;
@@ -70,31 +127,6 @@
   --backdrop: rgb(0 0 0 / 0.6);
   color-scheme: dark;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #1a1a19;
-    --stage-bg: #222221;
-    --surface: #2a2a28;
-    --border: #40403c;
-    --text: #ecece8;
-    --text-muted: #a5a59f;
-    --danger: #e8705f;
-    --focus: #6d9bff;
-    --notice-bg: #2c2c2a;
-    --pill: #363633;
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23ecece8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    --pill-hover: #42423e;
-    --error-bg: #3d2422;
-    --primary-hover: #d6d6d1;
-    --pill-bg: rgb(42 42 40 / 0.8);
-    --label-bg: rgb(42 42 40 / 0.94);
-    --checker-1: #3a3a37;
-    --checker-2: #2c2c2a;
-    --backdrop: rgb(0 0 0 / 0.6);
-    color-scheme: dark;
-  }
-}
-
 * {
   box-sizing: border-box;
 }
@@ -477,6 +509,9 @@ h2 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: 'head nav' 'body body';
+  /* шторка раскрывается плавно: строка с настройками растёт от нуля до своей высоты */
+  grid-template-rows: auto 0fr;
+  transition: grid-template-rows var(--dur-move) var(--ease-glide);
   border-top: 1px solid var(--border);
   border-radius: var(--card-radius) var(--card-radius) 0 0;
   background: var(--surface);
@@ -515,17 +550,30 @@ h2 {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.panel[data-open='true'] {
+  grid-template-rows: auto 1fr;
+}
 .panel-body {
   grid-area: body;
-  display: none;
+  display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  min-height: 0;
   max-height: 45dvh;
   overflow-y: auto;
-  padding: 0 var(--space-4) var(--space-4);
+  padding: 0 var(--space-4);
+  /* свёрнута — не видна и не ловит фокус; прячем после того, как свернётся */
+  visibility: hidden;
+  transition:
+    padding-bottom var(--dur-move) var(--ease-glide),
+    visibility 0s linear var(--dur-move);
 }
 .panel[data-open='true'] .panel-body {
-  display: flex;
+  padding-bottom: var(--space-4);
+  visibility: visible;
+  transition:
+    padding-bottom var(--dur-move) var(--ease-glide),
+    visibility 0s;
 }
 .panel-nav {
   grid-area: nav;
@@ -593,6 +641,8 @@ h2 {
     display: flex;
     flex: 1;
     max-height: none;
+    visibility: visible;
+    transition: none;
     gap: var(--space-4);
     padding: var(--space-4);
   }
@@ -1753,7 +1803,9 @@ h2 {
   gap: var(--space-4);
 }
 .settings-theme {
-  align-self: flex-start;
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .select {
   height: var(--control-height);
@@ -1881,12 +1933,15 @@ h2 {
 /* Телефон: шаги — три полоски внизу по центру, между кнопками зон и сброса вида */
 .stepper-flat {
   position: absolute;
-  left: 50%;
+  /* вся полоса между кнопками зон и сброса — для свайпа по шагам; 3D её не получает */
+  left: calc(var(--space-3) + var(--control-height) + var(--space-2));
+  right: calc(var(--space-3) + var(--control-height) + var(--space-2));
   bottom: var(--space-3);
   z-index: 3;
-  transform: translateX(-50%);
   display: flex;
+  justify-content: center;
   height: var(--control-height);
+  touch-action: none;
 }
 .step-bar {
   display: grid;
@@ -1966,16 +2021,26 @@ h2 {
   background: #5c5c58;
   color: #ffffff;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .topbar .new-order-short,
-  :root:not([data-theme='light']) .topbar .new-order {
-    background: #5c5c58;
-    color: #ffffff;
-  }
-}
 /* Компьютер: под лекалом ещё панель масштаба и подсказка — плашка «Вернуть» выше них */
 @media (min-width: 768px) {
   .notice.share-notice.undo-toast {
     bottom: 112px;
+  }
+}
+
+/* «Все детали» нажата — подпись «К детали» синим: видно, что можно вернуться */
+.zoom-fit[aria-pressed='true'] {
+  color: var(--focus);
+  font-weight: 500;
+}
+/* Лекало на телефоне: слева «Все детали» шире значка — полоса шагов только по ширине полосок */
+.work[data-view='pattern'] .stepper-flat {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+@media (max-width: 359.98px) {
+  .step-bar {
+    width: 32px;
   }
 }

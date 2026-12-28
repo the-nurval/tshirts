@@ -63,7 +63,6 @@ const savedPrefs = loadPrefs()
 
 const PHONE = '(max-width: 767.98px)'
 /** Панель снизу на телефоне: раскрыта ли на шаге сразу. На шаге «Принт» важнее выкройка. */
-const STEP_SHEET: Record<Step, boolean> = { garment: true, print: false, order: true }
 const UPLOAD_INPUT_ID = 'print-upload'
 /** Открыли сайт по QR-коду с мокапа: номер дизайна в облаке. */
 const sharedId = sharedIdFromUrl()
@@ -82,7 +81,11 @@ export function App() {
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
-  const [sheetOpen, setSheetOpen] = useState(STEP_SHEET[startStep])
+  const [sheetOpen, setSheetOpenState] = useState(loadPrefs().sheetOpen ?? true)
+  const setSheetOpen = (open: boolean) => {
+    setSheetOpenState(open)
+    savePrefs({ sheetOpen: open })
+  }
   /** Дизайн по QR-коду: открывается, открыт или не открылся (сообщение поверх 3D и выкройки). */
   const [shared, setShared] = useState<'loading' | 'opened' | 'failed' | null>(sharedId ? 'loading' : null)
   const [newOrderOpen, setNewOrderOpen] = useState(false)
@@ -200,7 +203,6 @@ export function App() {
   const setStep = (s: Step) => {
     if (s !== step) setStepMotion(STEPS.indexOf(s) > STEPS.indexOf(step) ? 'in' : 'back')
     setStepState(s)
-    setSheetOpen(STEP_SHEET[s])
   }
   const stepIndex = STEPS.indexOf(step)
 
@@ -590,7 +592,7 @@ export function App() {
         <button type="button" className="sheet-head" aria-expanded={sheetOpen} onClick={() => {
             // шторка раскрылась — строки идут одна за другой
             if (!sheetOpen) setStepMotion('rows')
-            setSheetOpen((v) => !v)
+            setSheetOpen(!sheetOpen)
           }}>
           <span className="sheet-grip" aria-hidden="true" />
           <span className="sheet-title">{stepName(step)}</span>
