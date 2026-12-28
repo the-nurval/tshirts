@@ -15,6 +15,7 @@ export const ru = {
   sheetExpand: 'Показать настройки',
   sheetCollapse: 'Скрыть настройки',
   newOrder: 'Новый заказ',
+  newOrderShort: 'Новый',
   newOrderTitle: 'Начать новый заказ?',
   newOrderText: 'Принты и номер заказа будут удалены, отменить это нельзя. Изделие, размер и цвет ткани останутся.',
   newOrderConfirm: 'Начать заново',

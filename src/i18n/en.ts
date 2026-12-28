@@ -17,6 +17,7 @@ export const en: Dict = {
   sheetExpand: 'Show settings',
   sheetCollapse: 'Hide settings',
   newOrder: 'New order',
+  newOrderShort: 'New',
   newOrderTitle: 'Start a new order?',
   newOrderText: 'Prints and the order number will be deleted. This cannot be undone. Garment, size and fabric colour will stay.',
   newOrderConfirm: 'Start over',

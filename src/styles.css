@@ -351,8 +351,7 @@ h2 {
     justify-self: end;
     gap: var(--space-1);
   }
-  .topbar-actions .tour-button,
-  .topbar-actions .new-order {
+  .topbar-actions .tour-button {
     width: 36px;
     height: 36px;
     display: grid;
@@ -378,8 +377,7 @@ h2 {
 }
 /* Совсем узкий телефон: кнопки по 32 px, чтобы переключатель оставался по центру и ни на что не наезжал */
 @media (max-width: 379.98px) {
-  .topbar-actions .tour-button,
-  .topbar-actions .new-order {
+  .topbar-actions .tour-button {
     width: 32px;
     height: 32px;
   }
@@ -1934,5 +1932,21 @@ h2 {
 @media (min-width: 768px) {
   .only-narrow.only-narrow {
     display: none;
+  }
+}
+
+/* Телефон: «Новый» слева в шапке */
+@media (max-width: 767.98px) {
+  .topbar .new-order-short {
+    grid-column: 1;
+    justify-self: start;
+    height: 36px;
+    padding: 0 var(--space-4);
+  }
+}
+@media (max-width: 359.98px) {
+  .topbar .new-order-short {
+    height: 32px;
+    padding: 0 var(--space-3);
   }
 }

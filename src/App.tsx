@@ -546,8 +546,18 @@ export function App() {
       <header className="topbar">
         <h1 className="app-title">{t.appTitle}</h1>
         <Stepper value={step} onChange={setStep} className="only-wide" />
+        {/* Телефон: «Новый» словом — слева, на месте шагов */}
+        <button type="button" className="button new-order-short only-narrow" onClick={() => setNewOrderOpen(true)} title={t.newOrder}>
+          {t.newOrderShort}
+        </button>
         <ViewSwitch value={view} onChange={setView} />
         <div className="topbar-actions">
+        <button type="button" className="icon-button tour-button" onClick={() => setSettingsOpen(true)} title={t.settings} aria-label={t.settings}>
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M15.45 8.69 L17.53 8.99 L17.53 11.01 L15.45 11.31 L14.77 12.93 L16.04 14.61 L14.61 16.04 L12.93 14.77 L11.31 15.45 L11.01 17.53 L8.99 17.53 L8.69 15.45 L7.07 14.77 L5.39 16.04 L3.96 14.61 L5.23 12.93 L4.55 11.31 L2.47 11.01 L2.47 8.99 L4.55 8.69 L5.23 7.07 L3.96 5.39 L5.39 3.96 L7.07 5.23 L8.69 4.55 L8.99 2.47 L11.01 2.47 L11.31 4.55 L12.93 5.23 L14.61 3.96 L16.04 5.39 L14.77 7.07Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+            <circle cx="10" cy="10" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          </svg>
+        </button>
         <button type="button" className="icon-button tour-button" onClick={() => setTour(step)} title={t.tourReplay} aria-label={t.tourReplay}>
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
             <circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
@@ -555,13 +565,7 @@ export function App() {
             <circle cx="10" cy="6.3" r="1" fill="currentColor" />
           </svg>
         </button>
-        <button type="button" className="icon-button tour-button" onClick={() => setSettingsOpen(true)} title={t.settings} aria-label={t.settings}>
-          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M15.45 8.69 L17.53 8.99 L17.53 11.01 L15.45 11.31 L14.77 12.93 L16.04 14.61 L14.61 16.04 L12.93 14.77 L11.31 15.45 L11.01 17.53 L8.99 17.53 L8.69 15.45 L7.07 14.77 L5.39 16.04 L3.96 14.61 L5.23 12.93 L4.55 11.31 L2.47 11.01 L2.47 8.99 L4.55 8.69 L5.23 7.07 L3.96 5.39 L5.39 3.96 L7.07 5.23 L8.69 4.55 L8.99 2.47 L11.01 2.47 L11.31 4.55 L12.93 5.23 L14.61 3.96 L16.04 5.39 L14.77 7.07Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-            <circle cx="10" cy="10" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-          </svg>
-        </button>
-        <button type="button" className="button new-order" onClick={() => setNewOrderOpen(true)} title={t.newOrder}>
+        <button type="button" className="button new-order only-wide" onClick={() => setNewOrderOpen(true)} title={t.newOrder}>
           <span className="new-order-text">{t.newOrder}</span>
           <span className="new-order-icon icon-text" aria-hidden="true">+</span>
           <span className="visually-hidden new-order-label">{t.newOrder}</span>

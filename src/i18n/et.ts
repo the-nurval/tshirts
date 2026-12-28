@@ -17,6 +17,7 @@ export const et: Dict = {
   sheetExpand: 'Näita seadeid',
   sheetCollapse: 'Peida seaded',
   newOrder: 'Uus tellimus',
+  newOrderShort: 'Uus',
   newOrderTitle: 'Alustada uut tellimust?',
   newOrderText: 'Trükid ja tellimuse number kustutatakse, seda ei saa tagasi võtta. Toode, suurus ja kanga värv jäävad alles.',
   newOrderConfirm: 'Alusta uuesti',
