@@ -1822,3 +1822,11 @@ h2 {
 .section-head {
   font-family: var(--font-display);
 }
+
+/* «Поделиться» — в конце заказа: значок и текст в одну строку */
+.share-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}

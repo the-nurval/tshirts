@@ -87,6 +87,45 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
       if (cloudEnabled() && !link) setError(t.qrFailed)
     })
 
+  /** Готовый к отправке мокап — если браузер не дал открыть меню «Поделиться» сразу после долгой подготовки. */
+  const [shareReady, setShareReady] = useState<{ file: File; link: string | null } | null>(null)
+  const [shareNote, setShareNote] = useState<string | null>(null)
+
+  const sendShare = async (file: File, link: string | null) => {
+    const data: ShareData = { files: [file], ...(link ? { text: link } : {}) }
+    if (navigator.canShare?.(data)) {
+      try {
+        await navigator.share(data)
+        setShareReady(null)
+      } catch (e) {
+        // Меню не открылось из-за паузы на подготовку — даём нажать ещё раз
+        if (e instanceof DOMException && e.name === 'NotAllowedError') setShareReady({ file, link })
+        else setShareReady(null)
+      }
+      return
+    }
+    // Компьютер без меню «Поделиться»: ссылку — в буфер, мокап — в загрузки
+    downloadBlob(file, file.name)
+    if (link) await navigator.clipboard?.writeText(link).catch(() => {})
+    setShareReady(null)
+    setShareNote(link ? t.shareCopied : t.shareDownloaded)
+  }
+
+  const share = () => {
+    if (shareReady) return void sendShare(shareReady.file, shareReady.link)
+    void run('share', async () => {
+      setShareNote(null)
+      const link = await qrLink()
+      const blob = await renderMockupSheet(design, fabricColor, sheetText(), link)
+      if (!blob) {
+        setError(t.exportMockupFailed)
+        return
+      }
+      await sendShare(new File([blob], mockupFileName(), { type: 'image/png' }), link)
+      if (cloudEnabled() && !link) setError(t.qrFailed)
+    })
+  }
+
   /** Размер файла печати детали — с округлением до целых пикселей 300 dpi, как в самом файле. */
   const fileSize = (p: PrintPieceId) => {
     const b = printBounds(design[p])!
@@ -288,6 +327,7 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
             <p><b>{t.exportPiece}.</b> {t.exportHint}</p>
             <p><b>{t.exportMockup}.</b> {t.exportMockupHint}{cloudEnabled() && <> {t.qrHint}</>}</p>
             <p><b>{t.exportSpec}.</b> {t.exportSpecHint}</p>
+            <p><b>{t.shareButton}.</b> {t.shareHint}</p>
             <p>{t.orderHint}</p>
           </div>
         )}
@@ -343,6 +383,13 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
           {busy === 'spec' ? t.exportBusy : t.exportSpec}
         </button>
       )}
+      <button type="button" className="button share-button" disabled={busy !== null} onClick={share}>
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M10 13V3M6 6.5 10 3l4 3.5M5 10H4v7h12v-7h-1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {busy === 'share' ? t.exportBusy : shareReady ? t.shareSend : t.shareButton}
+      </button>
+      {shareNote && <span className="field-hint keep-hint">{shareNote}</span>}
       {error && <span className="field-error">{error}</span>}
     </section>
   )
