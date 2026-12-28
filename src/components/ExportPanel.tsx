@@ -385,7 +385,11 @@ export function ExportPanel({ design, hiddenCount, fabricColor, garmentId }: { d
       )}
       <button type="button" className="button share-button" disabled={busy !== null} onClick={share}>
         <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M10 13V3M6 6.5 10 3l4 3.5M5 10H4v7h12v-7h-1" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          {/* «поделиться»: три точки, соединённые линиями */}
+          <path d="M6.5 9 13 5.5M6.5 11 13 14.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="5" cy="10" r="2.5" fill="currentColor" />
+          <circle cx="15" cy="4.5" r="2.5" fill="currentColor" />
+          <circle cx="15" cy="15.5" r="2.5" fill="currentColor" />
         </svg>
         {busy === 'share' ? t.exportBusy : shareReady ? t.shareSend : t.shareButton}
       </button>
