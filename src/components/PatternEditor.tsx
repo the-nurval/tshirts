@@ -34,7 +34,7 @@ interface Props {
 type Tagged = FabricObject & { printId?: string; piece?: PrintPieceId; guide?: boolean }
 type Rect = { x: number; y: number; w: number; h: number }
 
-const ACCENT = '#6d47a7'
+const ACCENT = '#2f6fed'
 const DANGER = '#c0392b'
 const GUIDE = '#9a9a94'
 /** Цвет из темы страницы (подписи деталей светлые на тёмной теме). */

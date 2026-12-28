@@ -17,7 +17,7 @@ const C = {
   muted: '#6b6b66',
   border: '#cfcfca',
   piece: '#f7f7f4',
-  dim: '#6d47a7',
+  dim: '#2f6fed',
   zone: '#9a9a94',
 }
 
