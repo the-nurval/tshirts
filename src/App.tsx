@@ -596,14 +596,20 @@ export function App() {
           )}
           {stepIndex > 0 && (
             <button type="button" className="button nav-back" onClick={() => setStep(STEPS[stepIndex - 1])}>
-              <span className="nav-arrow" aria-hidden="true">←</span>
+              <svg className="nav-arrow" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M12 4.5 6.5 10l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
               <span className="nav-text">{t.back}</span>
               <span className="visually-hidden nav-label">{t.back}</span>
             </button>
           )}
           {stepIndex < STEPS.length - 1 && (
             <button type="button" className="button button-primary nav-next" data-tour="next" onClick={() => setStep(STEPS[stepIndex + 1])}>
-              {t.next}
+              <svg className="nav-arrow" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M8 4.5 13.5 10 8 15.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="nav-text">{t.next}</span>
+              <span className="visually-hidden nav-label">{t.next}</span>
             </button>
           )}
         </div>

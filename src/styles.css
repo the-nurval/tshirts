@@ -436,7 +436,8 @@ h2 {
   width: auto;
   padding: 0 var(--space-4);
 }
-.panel-nav .nav-back {
+.panel-nav .nav-back,
+.panel-nav .nav-next {
   width: var(--control-height);
   padding: 0;
 }
@@ -498,7 +499,8 @@ h2 {
   .panel-nav .button {
     flex: 1;
   }
-  .panel-nav .nav-back {
+  .panel-nav .nav-back,
+  .panel-nav .nav-next {
     width: auto;
     padding: 0 var(--space-4);
   }
