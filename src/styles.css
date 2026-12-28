@@ -965,10 +965,9 @@ h2 {
   gap: var(--space-1);
   max-width: calc(100% - 2 * var(--space-3));
   padding: var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: calc(var(--control-radius) + var(--space-1));
+  border-radius: 999px;
   background: var(--surface);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.06);
   white-space: nowrap;
 }
 .zoom-value {
@@ -989,9 +988,9 @@ h2 {
   align-items: center;
   gap: var(--space-2);
   height: 32px;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3);
   border: none;
-  border-radius: var(--control-radius);
+  border-radius: 999px;
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -999,8 +998,11 @@ h2 {
   line-height: 20px;
   cursor: pointer;
 }
-.zoom-text:hover {
-  background: var(--bg);
+/* на телефоне «наведение» залипает после нажатия — подсветка только с мышью */
+@media (hover: hover) {
+  .zoom-text:hover {
+    background: var(--pill);
+  }
 }
 .zoom-text[aria-pressed='false'] {
   color: var(--text-muted);
@@ -1170,9 +1172,9 @@ h2 {
   display: flex;
   gap: var(--space-1);
   padding: var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: calc(var(--control-radius) + var(--space-1));
+  border-radius: 999px;
   background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 2px 8px rgb(0 0 0 / 0.06);
 }
 .icon-button {
   width: 32px;
@@ -1181,13 +1183,13 @@ h2 {
   place-items: center;
   padding: 0;
   border: none;
-  border-radius: var(--control-radius);
+  border-radius: 999px;
   background: transparent;
   color: var(--text);
   cursor: pointer;
 }
 .icon-button:hover:not(:disabled) {
-  background: var(--bg);
+  background: var(--pill);
 }
 .icon-button:disabled {
   color: var(--border);
