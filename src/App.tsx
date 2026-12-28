@@ -136,6 +136,10 @@ export function App() {
   }, [design, garmentId])
   /** Плашка «Спрятано принтов» после смены изделия. */
   const [parkedShown, setParkedShown] = useState(false)
+  /** «Принт удалён · Вернуть» — несколько секунд после удаления. */
+  const [undoToast, setUndoToast] = useState(0)
+  /** Над окном тянут файл — показываем, куда бросить. */
+  const [dragging, setDragging] = useState(false)
   const parked = parkedPrints(design)
 
   const hasPrints = Object.values(onGarment).some((list) => list.length > 0)
@@ -368,7 +372,56 @@ export function App() {
     if (!selectedId) return
     dispatch({ type: 'remove', piece, id: selectedId })
     setSelectedId(null)
+    setUndoToast((n) => n + 1)
   }, [dispatch, piece, selectedId])
+
+  // Плашка «Вернуть» сама уходит через 5 секунд
+  useEffect(() => {
+    if (!undoToast) return
+    const id = setTimeout(() => setUndoToast(0), 5000)
+    return () => clearTimeout(id)
+  }, [undoToast])
+
+  // Картинку можно бросить в любое место окна на шаге «Принт» — она уходит в то же поле загрузки, что и кнопка
+  useEffect(() => {
+    if (step !== 'print') return
+    let depth = 0
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files')
+    const onEnter = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      depth++
+      setDragging(true)
+    }
+    const onLeave = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      depth = Math.max(0, depth - 1)
+      if (depth === 0) setDragging(false)
+    }
+    const onOver = (e: DragEvent) => {
+      if (hasFiles(e)) e.preventDefault()
+    }
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+      depth = 0
+      setDragging(false)
+      const input = document.getElementById(UPLOAD_INPUT_ID) as HTMLInputElement | null
+      if (!input || !e.dataTransfer?.files.length) return
+      input.files = e.dataTransfer.files
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+    window.addEventListener('dragenter', onEnter)
+    window.addEventListener('dragleave', onLeave)
+    window.addEventListener('dragover', onOver)
+    window.addEventListener('drop', onDrop)
+    return () => {
+      window.removeEventListener('dragenter', onEnter)
+      window.removeEventListener('dragleave', onLeave)
+      window.removeEventListener('dragover', onOver)
+      window.removeEventListener('drop', onDrop)
+      setDragging(false)
+    }
+  }, [step])
 
   /** Добавить копию принта на текущую деталь и выделить её. */
   const addCopy = useCallback(
@@ -610,6 +663,29 @@ export function App() {
         </div>
       </aside>
       <div className="work" data-view={view}>
+        {step === 'print' && (!hasPrints || dragging) && !shared && (
+          <label htmlFor={UPLOAD_INPUT_ID} className={`empty-drop${dragging ? ' is-dragging' : ''}`}>
+            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M16 7v18M7 16h18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+            </svg>
+            <span>{dragging ? t.dropHere : t.addPicture}</span>
+          </label>
+        )}
+        {undoToast > 0 && (
+          <div className="share-notice undo-toast notice" role="status">
+            <span>{t.printDeleted}</span>
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => {
+                undo()
+                setUndoToast(0)
+              }}
+            >
+              {t.undoDelete}
+            </button>
+          </div>
+        )}
         {parkedShown && parked.count > 0 && !shared && (
           <div className="share-notice parked-notice notice" role="status">
             <span>{fmt(t.parkedNotice, { n: parked.count, pieces: parked.pieces.map((p) => pieceName(p).toLowerCase()).join(', ') })}</span>

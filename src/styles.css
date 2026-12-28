@@ -400,6 +400,57 @@ h2 {
   background: var(--error-bg);
 }
 
+/* «Принт удалён · Вернуть» — внизу по центру, над кнопками лекала и 3D */
+.notice.share-notice.undo-toast {
+  top: auto;
+  bottom: calc(var(--space-3) + 56px);
+  gap: var(--space-3);
+}
+.undo-toast .button {
+  width: auto;
+}
+/* Пустое изделие: большая кнопка «Добавить картинку» по центру; при перетаскивании файла — подсвечена */
+.empty-drop {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: min(240px, 70%);
+  aspect-ratio: 4 / 3;
+  border: 2px dashed var(--focus);
+  border-radius: var(--card-radius);
+  background: var(--pill-bg);
+  backdrop-filter: blur(4px);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 150ms ease, background 150ms ease;
+}
+.empty-drop svg {
+  color: var(--focus);
+}
+.empty-drop:hover {
+  transform: translate(-50%, -50%) scale(1.03);
+}
+.empty-drop.is-dragging {
+  width: min(360px, 85%);
+  background: var(--notice-bg);
+}
+/* «Вместе»: кнопка на 3D-половине */
+@media (min-width: 768px) {
+  .work[data-view='split'] > .empty-drop {
+    left: 75%;
+    width: min(240px, 35%);
+  }
+}
+
 /* Рабочая область: 3D и выкройка лежат друг на друге, видно одно */
 .work {
   grid-area: work;
