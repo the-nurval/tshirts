@@ -9,13 +9,32 @@ export function useStepName() {
   return (s: Step) => ({ garment: t.stepGarment, print: t.stepPrint, order: t.stepOrder })[s]
 }
 
-/** Шаги заказа сверху: все кликабельны; текущий выделен синим, пройденные — номером цветом текста. */
-export function Stepper({ value, onChange }: { value: Step; onChange: (s: Step) => void }) {
+/** Шаги заказа: все кликабельны; текущий выделен синим.
+ *  flat — телефон: три полоски без цифр внизу рабочей области (название шага — в шторке). */
+export function Stepper({ value, onChange, flat, className = '' }: { value: Step; onChange: (s: Step) => void; flat?: boolean; className?: string }) {
   const t = useT()
   const name = useStepName()
   const current = STEPS.indexOf(value)
+  if (flat)
+    return (
+      <nav className={`stepper-flat ${className}`} aria-label={t.stepsLabel} data-tour="steps">
+        {STEPS.map((s, i) => (
+          <button
+            key={s}
+            type="button"
+            className="step-bar"
+            aria-label={name(s)}
+            aria-current={s === value ? 'step' : undefined}
+            data-done={i < current || undefined}
+            onClick={() => onChange(s)}
+          >
+            <span aria-hidden="true" />
+          </button>
+        ))}
+      </nav>
+    )
   return (
-    <nav className="stepper" aria-label={t.stepsLabel} data-tour="steps">
+    <nav className={`stepper ${className}`} aria-label={t.stepsLabel} data-tour="steps">
       <ol>
         {STEPS.map((s, i) => (
           <li key={s}>

@@ -58,12 +58,14 @@ const PAD = 8
 const GAP = 12
 
 function findTarget(name: string) {
-  const el = document.querySelector<HTMLElement>(`[data-tour="${name}"]`)
-  if (!el) return null
-  const r = el.getBoundingClientRect()
-  // скрытый элемент (например, выкройка, когда на телефоне открыт 3D) — пропускаем
-  if (r.width < 4 || r.height < 4 || el.closest('.is-secondary') || getComputedStyle(el).visibility === 'hidden') return null
-  return el
+  // Может быть несколько (например, шаги в шапке на компьютере и внизу на телефоне) — берём видимый
+  for (const el of document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)) {
+    const r = el.getBoundingClientRect()
+    // скрытый элемент (например, выкройка, когда на телефоне открыт 3D) — пропускаем
+    if (r.width < 4 || r.height < 4 || el.closest('.is-secondary') || getComputedStyle(el).visibility === 'hidden') continue
+    return el
+  }
+  return null
 }
 
 /**

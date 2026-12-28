@@ -545,7 +545,7 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <h1 className="app-title">{t.appTitle}</h1>
-        <Stepper value={step} onChange={setStep} />
+        <Stepper value={step} onChange={setStep} className="only-wide" />
         <ViewSwitch value={view} onChange={setView} />
         <div className="topbar-actions">
         <button type="button" className="icon-button tour-button" onClick={() => setTour(step)} title={t.tourReplay} aria-label={t.tourReplay}>
@@ -643,6 +643,7 @@ export function App() {
         </div>
       </aside>
       <div className="work" data-view={view}>
+        <Stepper value={step} onChange={setStep} flat className="only-narrow" />
         {undoToast > 0 && (
           <div className="share-notice undo-toast notice" role="status">
             <span>{t.printDeleted}</span>

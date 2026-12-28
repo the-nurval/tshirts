@@ -1878,3 +1878,61 @@ h2 {
     padding: 0;
   }
 }
+
+/* Телефон: шаги — три полоски внизу по центру, между кнопками зон и сброса вида */
+.stepper-flat {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-3);
+  z-index: 3;
+  transform: translateX(-50%);
+  display: flex;
+  height: var(--control-height);
+}
+.step-bar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: var(--control-height);
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.step-bar span {
+  width: 20px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: width 200ms ease, background 200ms ease;
+}
+.step-bar[data-done] span {
+  background: var(--text-muted);
+}
+.step-bar[aria-current='step'] span {
+  width: 32px;
+  background: var(--focus);
+}
+.step-bar:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+  border-radius: 999px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-bar span {
+    transition: none;
+  }
+}
+@media (max-width: 767.98px) {
+  .topbar .view-switch {
+    grid-column: 2;
+  }
+  .topbar .topbar-actions {
+    grid-column: 3;
+  }
+}
+@media (min-width: 768px) {
+  .only-narrow.only-narrow {
+    display: none;
+  }
+}
