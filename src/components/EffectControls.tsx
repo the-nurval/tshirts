@@ -156,7 +156,7 @@ function Loupe({ item, effect, fabricColor }: { item: PrintItem; effect: PrintEf
   return (
     <figure className="loupe">
       <canvas ref={ref} className="loupe-canvas" />
-      <figcaption className="field-hint">{fmt(t.loupe, { mm: Math.round(regionMm) })}</figcaption>
+      <figcaption className="field-hint only-wide">{fmt(t.loupe, { mm: Math.round(regionMm) })}</figcaption>
     </figure>
   )
 }
