@@ -99,13 +99,13 @@ export function PrintPanel({ piece, selected, onUpload, onDelete, onZone, onEffe
           hidden
           onChange={(e) => void handleFiles(e.target.files)}
         />
-        <span className="field-hint">{fmt(t.uploadHint, { piece: pieceName(piece) })} {t.pasteHint}</span>
+        <span className="field-hint only-wide">{fmt(t.uploadHint, { piece: pieceName(piece) })} {t.pasteHint}</span>
         {error && <span className="field-error">{error}</span>}
       </div>
       {items.length > 0 && <Layers items={items} selectedId={selectedId} onSelect={onSelect} onLayer={onLayer} />}
       {selected ? <PrintInfo key={selected.id} piece={piece} item={selected} onDelete={onDelete} onZone={onZone} onPatch={onPatch} onCrop={onCrop} onText={onText}>
           <EffectControls item={selected} fabricColor={fabricColor} onChange={onEffect} />
-        </PrintInfo> : <p className="muted">{t.noSelection}</p>}
+        </PrintInfo> : <p className="muted only-wide">{t.noSelection}</p>}
     </section>
   )
 }

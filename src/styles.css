@@ -237,6 +237,13 @@ h2 {
   width: var(--control-height);
   padding: 0;
 }
+/* Подсказки, лишние на телефоне */
+@media (max-width: 767.98px) {
+  .only-wide {
+    display: none;
+  }
+}
+
 /* Кнопки справа в шапке: обучалка, настройки, новый заказ */
 .topbar-actions {
   flex: none;
