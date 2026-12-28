@@ -515,7 +515,11 @@ export function App() {
         <Stepper value={step} onChange={setStep} />
         <ViewSwitch value={view} onChange={setView} />
         <button type="button" className="icon-button tour-button" onClick={() => setTour(step)} title={t.tourReplay} aria-label={t.tourReplay}>
-          <span aria-hidden="true" className="icon-text">?</span>
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="7.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            <path d="M10 9v5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            <circle cx="10" cy="6.3" r="1" fill="currentColor" />
+          </svg>
         </button>
         <button type="button" className="icon-button tour-button" onClick={() => setSettingsOpen(true)} title={t.settings} aria-label={t.settings}>
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
