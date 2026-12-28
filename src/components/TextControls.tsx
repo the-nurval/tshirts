@@ -54,7 +54,7 @@ export function TextControls({ spec, onChange }: { spec: TextSpec; onChange: (pa
               if (e.target.value.trim()) onChange({ content: e.target.value })
             }}
           />
-          <span className="field-hint">{t.textContentHint}</span>
+          <span className="field-hint only-wide">{t.textContentHint}</span>
         </div>
         <FabricColorControl label={t.textColor} value={spec.color} onChange={(color) => onChange({ color })} />
         <div className="text-style-row">
